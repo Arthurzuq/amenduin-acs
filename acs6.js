@@ -420,17 +420,19 @@
         (!laneNodes.length?'<button type="button" class="btn btn-primary btn-small" data-add-final>＋ Criar final</button>':"")+'</header>'+
         '<div class="structured-final-matches">'+(laneNodes.length?laneNodes.map(structuredMatchCard).join(""):'<p class="structured-lane-empty">A partida final será criada aqui.</p>')+'</div></section>';
     }
-    const rounds=[...new Set(laneNodes.map(node=>Number(node.bracketRound)).filter(value=>Number.isInteger(value)&&value>0))].sort((a,b)=>a-b);
-    const nextRound=(rounds.length?Math.max(...rounds):0)+1;
+    const maxRound=Math.max(0,...laneNodes.map(node=>Number(node.bracketRound)).filter(value=>Number.isInteger(value)&&value>0));
+    const rounds=Array.from({length:maxRound},(_,index)=>index+1);
     const roundMarkup=rounds.map(round=>{
       const matches=laneNodes.filter(node=>Number(node.bracketRound)===round);
       return '<section class="structured-bracket-round"><header><b>RODADA '+round+'</b>'+
         '<button type="button" class="btn btn-ghost btn-small" data-add-match-lane="'+lane+'" data-round="'+round+'">＋ Partida</button></header>'+
-        '<div class="structured-round-match-list">'+matches.map(structuredMatchCard).join("")+'</div></section>';
+        '<div class="structured-round-match-list">'+
+        (matches.length?matches.map(structuredMatchCard).join(""):'<p class="structured-round-empty">Nenhuma partida cadastrada nesta rodada.</p>')+
+        '</div></section>';
     }).join("");
     return '<section class="structured-bracket-lane lane-'+lane+'"><header><div><small>CHAVE ELIMINATÓRIA</small><b>'+label+'</b></div>'+
       '<button type="button" class="btn btn-ghost btn-small" data-add-round-lane="'+lane+'">＋ '+(rounds.length?"Próxima rodada":"Criar rodada 1")+'</button></header>'+
-      '<div class="structured-bracket-rounds">'+roundMarkup+'</div>'+
+      '<div class="structured-bracket-rounds" style="--round-count:'+Math.max(1,maxRound)+'">'+roundMarkup+'</div>'+
       (!rounds.length?'<p class="structured-lane-empty">'+(laneNodes.length?"Partidas desta faixa aguardando definição da rodada.":"Nenhuma partida nesta chave.")+'</p>':"")+
       '</section>';
   }
