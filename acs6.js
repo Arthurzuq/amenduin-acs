@@ -695,6 +695,7 @@
   }
   async function syncBracketRows(){
     const games=board.nodes.filter(n=>n.type!=="group");
+    games.forEach(node=>{node.bracketId=node.bracketId||node.id;});
     const configuredGames=games.filter(node=>
       ["upper","lower","final"].includes(node.bracketLane)&&
       (node.bracketLane==="final"||Number.isInteger(Number(node.bracketRound))&&Number(node.bracketRound)>0)
@@ -819,7 +820,7 @@
       const {error}=await supabaseClient.from("tournament_bracket_nodes").upsert(rows,{onConflict:"id"});
       if(error)throw error;
     }
-    for(const node of games){
+    for(const node of configuredGames){
       const winnerEdge=board.edges.find(edge=>edge.from===node.id&&edge.result==="winner");
       const loserEdge=board.edges.find(edge=>edge.from===node.id&&edge.result==="loser");
       const {error}=await supabaseClient.from("tournament_bracket_nodes").update({
