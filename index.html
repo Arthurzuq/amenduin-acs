@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=acs-explicit-lanes-forward-1">
+  <link rel="stylesheet" href="styles.css?v=acs-no-dates-horizontal-1">
 </head>
 <body>
   <div class="app-shell">
@@ -238,7 +238,7 @@
             <div><span class="eyebrow">ACOMPANHAMENTO PÚBLICO</span><h3>Chaveamento do campeonato</h3></div>
             <button class="btn btn-ghost btn-small" id="refreshTournamentPublicSchedule" type="button">↻ Atualizar tabela</button>
           </div>
-          <p class="form-note">Acompanhe o caminho das equipes da esquerda para a direita. Cada dia ocupa uma linha; dentro dele, os jogos ficam separados entre Upper Bracket e Lower Bracket.</p>
+          <p class="form-note">Veja o chaveamento completo em uma única visão horizontal: grupos, Upper Bracket, Lower Bracket e Final.</p>
           <div id="tournamentPublicSchedule"><div class="market-empty">Carregando tabela de jogos...</div></div>
           <small class="acs-public-table-updated" id="tournamentPublicScheduleUpdated"></small>
         </section>
@@ -250,22 +250,23 @@
 
       <section class="page tournament-board-page" id="page-tournament-board">
         <div class="board-page-head">
-          <div><span class="eyebrow">ACS / TOURNAMENT STUDIO</span><h1>ORGANIZAR CAMPEONATO</h1><p>Monte confrontos, fases de grupos e caminhos de classificação no quadro.</p></div>
+          <div><span class="eyebrow">ACS / TOURNAMENT STUDIO</span><h1>ORGANIZAR CAMPEONATO</h1><p>Distribua equipes, monte rodadas e defina exatamente para onde cada resultado avança.</p></div>
           <div class="board-head-actions"><button class="btn btn-ghost" id="boardBackButton">← Voltar ao campeonato</button><button class="btn btn-primary" id="boardSaveButton">Salvar organização</button></div>
         </div>
-        <div class="board-instructions"><b>Fase de grupos:</b> clique em “Criar fase de grupos” para adicionar um grupo. Adicione outros grupos conforme necessário e distribua as equipes neles; os confrontos de todos contra todos serão criados automaticamente. Conecte os 1º/2º colocados às vagas do mata-mata. <b>Chave eliminatória:</b> crie partidas, conecte vencedores/perdedores e só então distribua os times nas vagas iniciais. Ao registrar os placares, a classificação dos grupos e o avanço para as chaves são atualizados automaticamente.</div>
+        <div class="board-instructions"><b>1. Fase de grupos:</b> crie os grupos e adicione as equipes. Os confrontos de todos contra todos são gerados automaticamente. <b>2. Chaves:</b> crie as rodadas da Upper e Lower Bracket. Em cada vaga, escolha uma equipe, uma colocação de grupo ou o vencedor/perdedor de outra partida. Em cada partida, defina também para onde avançam o vencedor e o perdedor. <b>3. Final:</b> conecte os classificados à decisão. Não há caixas para arrastar nem ligações por desenho.</div>
         <div class="tournament-board-toolbar">
-          <button class="btn btn-ghost btn-small" id="boardAddMatchButton">＋ Adicionar partida</button>
-          <button class="btn btn-ghost btn-small" id="boardAddGroupButton">＋ Criar fase de grupos</button>
-          <button class="btn btn-ghost btn-small" id="boardClearButton">Limpar quadro</button>
+          <button class="btn btn-ghost btn-small" id="boardAddGroupButton">＋ Criar grupo</button>
+          <button class="btn btn-danger btn-small" id="boardClearButton">Limpar organização</button>
           <span id="boardSaveState" class="board-save-state">Carregando organização...</span>
         </div>
-        <div class="board-canvas-wrap"><div id="tournamentBoardCanvas" class="tournament-board-canvas">
-          <svg id="tournamentBoardWires" class="tournament-board-wires" aria-hidden="true"></svg>
-          <div id="tournamentBoardNodes" class="tournament-board-nodes"></div>
-          <div class="board-empty-hint">Clique em “Adicionar partida” para criar as primeiras caixas do chaveamento.</div>
-        </div></div>
-        <section class="board-team-dock"><div class="board-dock-head"><div><span class="eyebrow">EQUIPES APROVADAS</span><h3>Times disponíveis</h3></div><span id="boardTeamCount" class="muted small">0 equipes</span></div><div id="tournamentTeamTray" class="board-team-tray"><div class="market-empty">Carregando equipes aprovadas...</div></div></section>
+        <section class="structured-organizer-groups-section">
+          <div class="structured-organizer-section-head"><div><span class="eyebrow">PRIMEIRA ETAPA</span><h2>FASE DE GRUPOS</h2></div><small>Todos contra todos · classificação usada nas vagas iniciais</small></div>
+          <div id="tournamentBoardGroups" class="structured-organizer-groups"><div class="market-empty">Carregando grupos...</div></div>
+        </section>
+        <section class="structured-organizer-bracket-section">
+          <div class="structured-organizer-section-head"><div><span class="eyebrow">SEGUNDA ETAPA</span><h2>CHAVES ELIMINATÓRIAS</h2></div><small>Defina faixa, rodada, origem das vagas e destino de cada resultado</small></div>
+          <div id="tournamentBoardLanes" class="structured-organizer-lanes"><div class="market-empty">Carregando rodadas...</div></div>
+        </section>
       </section>
 
       <section class="page" id="page-admin">
@@ -415,11 +416,11 @@
   <script src="app.js?v=acs10.5-schedule-admin-state-1"></script>
   <script src="acs5.js?v=acs9.3-group-stage-2"></script>
   <script src="match-entry.js?v=acs10.5-match-flow-unblock-1"></script>
-  <script src="acs6.js?v=acs-public-schedule-editor-1"></script>
+  <script src="acs6.js?v=acs-structured-organizer-1"></script>
   <script src="acs7-economy.js?v=acs10-economy-core-1"></script>
   <script src="acs8-cosmetics.js?v=acs9.1"></script>
   <script src="acs9-community.js?v=acs10.7-career-achievement-layout-1"></script>
   <script src="acs10-awards.js?v=acs10.2-simplified-stats-1"></script>
-  <script src="tournament-public-table.js?v=acs-explicit-lanes-forward-1"></script>
+  <script src="tournament-public-table.js?v=acs-no-dates-horizontal-1"></script>
 </body>
 </html>
