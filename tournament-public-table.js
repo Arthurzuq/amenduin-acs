@@ -83,7 +83,8 @@
       entries.push({
         id,
         keys: [...new Set([id, node.bracketId].filter(Boolean))],
-        label: nodeTitle(node, row, matchNodes),
+        label: nodeTitle(node, row, matchNodes) +
+          (row?.round_number ? " · Rodada " + row.round_number : ""),
         item: node,
         kind: "bracket"
       });
