@@ -695,6 +695,10 @@
   }
   async function syncBracketRows(){
     const games=board.nodes.filter(n=>n.type!=="group");
+    const configuredGames=games.filter(node=>
+      ["upper","lower","final"].includes(node.bracketLane)&&
+      (node.bracketLane==="final"||Number.isInteger(Number(node.bracketRound))&&Number(node.bracketRound)>0)
+    );
     const groups=board.nodes.filter(n=>n.type==="group");
     if(!games.length&&!groups.length&&!boardStageId)return;
     if(!boardStageId){
@@ -734,7 +738,7 @@
     if(groupUpsert.error)throw groupUpsert.error;
 
     const rows=[];
-    games.forEach(node=>{
+    configuredGames.forEach(node=>{
       node.bracketId=node.bracketId||node.id;
       const incomingA=incomingFor(node.id,"A"),incomingB=incomingFor(node.id,"B");
       const current=existingRows.find(row=>row.id===node.bracketId);
@@ -755,7 +759,7 @@
       const teamB=incomingB?sourceTeam(incomingB):(node.slots?.B||null);
       const round=Number(node.bracketRound);
       if(!Number.isInteger(round)||round<1)throw new Error("Defina a rodada de "+nodeLabel(node)+".");
-      const sameRound=games.filter(item=>Number(item.bracketRound)===round);
+      const sameRound=configuredGames.filter(item=>Number(item.bracketRound)===round);
       const matchNumber=sameRound.indexOf(node)+1;
       rows.push({
         id:node.bracketId,tournament_id:tid,stage_id:boardStageId,bracket_side:"main",
@@ -914,13 +918,15 @@
         });
       }
       if(pendingClassification.length){
+        await syncBracketRows();
         const {error}=await supabaseClient.from("tournament_board_documents").upsert({
           tournament_id:tid,board_json:board,updated_by:currentUser.id,updated_at:new Date().toISOString()
         },{onConflict:"tournament_id"});
         if(error)throw error;
         renderBoard();
         window.dispatchEvent(new Event("acs:tournament-board-updated"));
-        $("#boardSaveState").textContent="Rascunho salvo · "+pendingClassification.length+" definição(ões) de faixa/rodada pendente(s). Os jogos e resultados existentes foram preservados.";
+        if(typeof window.ACS5_REFRESH_BRACKET_CHOICES==="function")await window.ACS5_REFRESH_BRACKET_CHOICES();
+        $("#boardSaveState").textContent="Rascunho salvo · "+pendingClassification.length+" definição(ões) de faixa/rodada pendente(s). Os grupos e resultados existentes foram preservados.";
         return;
       }
       await syncBracketRows();
