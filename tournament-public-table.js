@@ -213,10 +213,10 @@
     const zone = schedule.timeZone || currentTimeZone();
     const fixedDate = dateTimeLocalValue(schedule.startsAt, zone);
     const lane = ["upper", "lower", "final"].includes(entry.item.bracketLane)
-      ? entry.item.bracketLane : "auto";
+      ? entry.item.bracketLane : "";
     const laneEditor = entry.kind === "bracket"
-      ? '<label><span>FAIXA DO CHAVEAMENTO</span><select data-bracket-lane>' +
-        '<option value="auto" ' + (lane === "auto" ? "selected" : "") + '>Automático pelas conexões</option>' +
+      ? '<label><span>ONDE ESTA PARTIDA ACONTECE?</span><select data-bracket-lane required>' +
+        '<option value="" disabled ' + (!lane ? "selected" : "") + '>Escolha a faixa da partida...</option>' +
         '<option value="upper" ' + (lane === "upper" ? "selected" : "") + '>Upper Bracket</option>' +
         '<option value="lower" ' + (lane === "lower" ? "selected" : "") + '>Lower Bracket</option>' +
         '<option value="final" ' + (lane === "final" ? "selected" : "") + '>Final</option>' +
@@ -291,40 +291,10 @@
     const depths = new Map(matchNodes.map((node) => [node.id, matchDepth(node.id)]));
     const maxDepth = Math.max(0, ...depths.values());
 
-    const laneById = new Map();
-    const sortedNodes = matchNodes.slice().sort((a, b) =>
-      (depths.get(a.id) || 0) - (depths.get(b.id) || 0));
-    sortedNodes.forEach((node) => {
-      const manual = node.bracketLane;
-      if (["upper", "lower", "final"].includes(manual)) {
-        laneById.set(node.id, manual);
-        return;
-      }
-      const incoming = edges.filter((edge) => edge.to === node.id);
-      if (/^(grand\s*final|grande final|final)$/i.test(String(node.label || "").trim())) {
-        laneById.set(node.id, "final");
-        return;
-      }
-      const hasLoser = incoming.some((edge) => edge.result === "loser");
-      if (hasLoser) {
-        laneById.set(node.id, "lower");
-        return;
-      }
-      const feederLanes = incoming
-        .map((edge) => nodeByKey.get(edge.from))
-        .filter((source) => source && source.type !== "group")
-        .map((source) => laneById.get(source.id) || "upper");
-      const distinctLanes = [...new Set(feederLanes)];
-      if (distinctLanes.includes("upper") && distinctLanes.includes("lower")) {
-        laneById.set(node.id, "final");
-      } else if (distinctLanes.includes("lower") || /lower/i.test(String(node.label || ""))) {
-        laneById.set(node.id, "lower");
-      } else if (/grand\s*final|grande final/i.test(String(node.label || ""))) {
-        laneById.set(node.id, "final");
-      } else {
-        laneById.set(node.id, "upper");
-      }
-    });
+    const laneById = new Map(matchNodes.map((node) => [
+      node.id,
+      ["upper", "lower", "final"].includes(node.bracketLane) ? node.bracketLane : "unassigned"
+    ]));
 
     function dayKeyFromInstant(instant, zone) {
       const date = new Date(instant);
@@ -463,8 +433,8 @@
         '<div class="acs-schedule-display">' + summary + editButton + '</div>' + editor + '</div>';
     }
 
-    function matchCardMarkup(node, row, entry) {
-      const lane = laneById.get(node.id) || "upper";
+    function matchCardMarkup(node, row, entry, column) {
+      const lane = laneById.get(node.id) || "unassigned";
       const roundLabel = row?.round_number ? "RODADA " + row.round_number : "MATA-MATA";
       const time = timeLabel(node.schedule);
       const teamA = slotText(node, row, "A");
@@ -482,7 +452,7 @@
         ).join("");
       const depth = (depths.get(node.id) || 0) + 1;
       return '<article class="acs-match-card lane-' + lane + '" data-match-card="' + escapeHtml(node.id) +
-        '" style="grid-column:' + depth + '">' +
+        '" style="grid-column:' + column + '">' +
         '<header class="acs-match-card-head"><div><span>' + roundLabel + '</span><small>' + escapeHtml(nodeTitle(node, row, matchNodes)) + '</small></div>' +
         '<b>' + escapeHtml(time) + '</b></header>' +
         '<div class="acs-match-name">' + escapeHtml(nodeTitle(node, row, matchNodes)) + '</div>' +
@@ -509,8 +479,37 @@
     const matchViews = matchNodes.map((node) => {
       const entry = entryByKey(node.id);
       return { node, row: rowForNode(node), entry, depth: depths.get(node.id) || 0,
-        lane: laneById.get(node.id) || "upper", day: entry ? resolvedDay(entry.id) : null };
+        lane: laneById.get(node.id) || "unassigned", day: entry ? resolvedDay(entry.id) : null };
     });
+
+    // Reserve a horizontal slot for every parallel match in each bracket level.
+    // This keeps round 2 to the right of round 1, and the final at the far right.
+    const laneDepthCounts = new Map();
+    matchViews.forEach((view) => {
+      const key = view.lane + ":" + view.depth;
+      laneDepthCounts.set(key, (laneDepthCounts.get(key) || 0) + 1);
+    });
+    const maxParallelByDepth = Array.from({ length: maxDepth + 1 }, (_, depth) =>
+      Math.max(1, ...["unassigned", "upper", "lower", "final"].map((lane) =>
+        laneDepthCounts.get(lane + ":" + depth) || 0
+      ))
+    );
+    const depthColumnBase = [];
+    let totalBracketColumns = 0;
+    maxParallelByDepth.forEach((count, depth) => {
+      depthColumnBase[depth] = totalBracketColumns + 1;
+      totalBracketColumns += count;
+    });
+    const laneDepthOffsets = new Map();
+    const matchColumnById = new Map();
+    matchViews.slice().sort((a, b) => a.depth - b.depth ||
+      Number(a.row?.match_number || 0) - Number(b.row?.match_number || 0) ||
+      a.node.id.localeCompare(b.node.id)).forEach((view) => {
+        const key = view.lane + ":" + view.depth;
+        const offset = laneDepthOffsets.get(key) || 0;
+        laneDepthOffsets.set(key, offset + 1);
+        matchColumnById.set(view.node.id, depthColumnBase[view.depth] + offset);
+      });
     matchViews.forEach((view) => {
       const key = view.day || "unscheduled";
       if (!matchesByDay.has(key)) matchesByDay.set(key, []);
@@ -522,21 +521,22 @@
       if (b === "unscheduled") return -1;
       return a.localeCompare(b);
     });
-    const laneOrder = ["upper", "lower", "final"];
+    const laneOrder = ["unassigned", "upper", "lower", "final"];
     const dayRows = dayKeys.map((dayKey, dayIndex) => {
       const dayMatches = matchesByDay.get(dayKey) || [];
       const lanes = laneOrder.map((lane) => {
         const laneMatches = dayMatches.filter((view) => view.lane === lane)
           .sort((a, b) => a.depth - b.depth || a.node.id.localeCompare(b.node.id));
         if (!laneMatches.length) return "";
-        const laneLabel = lane === "upper" ? "UPPER BRACKET" :
-          lane === "lower" ? "LOWER BRACKET" : "GRANDE FINAL";
+        const laneLabel = lane === "unassigned" ? "FAIXA A DEFINIR" :
+          lane === "upper" ? "UPPER BRACKET" :
+          lane === "lower" ? "LOWER BRACKET" : "FINAL";
         const cards = laneMatches.map((view) =>
-          matchCardMarkup(view.node, view.row, view.entry)
+          matchCardMarkup(view.node, view.row, view.entry, matchColumnById.get(view.node.id))
         ).join("");
         return '<section class="acs-day-lane lane-' + lane + '">' +
           '<div class="acs-day-lane-label">' + laneLabel + '</div>' +
-          '<div class="acs-day-lane-grid" style="--depth-count:' + (maxDepth + 1) + '">' + cards + '</div>' +
+          '<div class="acs-day-lane-grid" style="--column-count:' + totalBracketColumns + '">' + cards + '</div>' +
           '</section>';
       }).join("");
       return '<section class="acs-day-band" data-day-row="' + dayIndex + '">' +
@@ -547,7 +547,9 @@
 
     host.innerHTML = '<div class="acs-bracket-legend">' +
       '<span class="upper">UPPER BRACKET</span><span class="lower">LOWER BRACKET</span>' +
-      '<span class="final">FINAL</span><small>Os caminhos seguem da esquerda para a direita. Cada linha reúne as partidas do mesmo dia.</small></div>' +
+      '<span class="final">FINAL</span>' +
+      (matchViews.some((view) => view.lane === "unassigned") ? '<span class="unassigned">FAIXA A DEFINIR</span>' : '') +
+      '<small>As rodadas avançam em colunas para a direita. Cada linha reúne as partidas do mesmo dia.</small></div>' +
       '<div class="acs-bracket-scroll"><div class="acs-bracket-canvas">' +
       '<svg class="acs-bracket-wires" aria-hidden="true"></svg>' +
       groupsMarkup +
@@ -594,9 +596,9 @@
       const a = center(source, "right");
       const b = center(target, "left");
       if (!a || !b) return;
-      const curve = Math.max(34, Math.min(120, (b.x - a.x) * .45));
-      const d = "M " + a.x + " " + a.y + " C " + (a.x + curve) + " " + a.y +
-        ", " + (b.x - curve) + " " + b.y + ", " + b.x + " " + b.y;
+      const middleX = a.x + Math.max(28, (b.x - a.x) * .5);
+      const d = "M " + a.x + " " + a.y +
+        " H " + middleX + " V " + b.y + " H " + b.x;
       const kind = edge.result === "loser" ? "lower" : "upper";
       paths.push('<path class="acs-flow-wire ' + kind + '" d="' + d + '" marker-end="url(#acsFlowArrow' + (kind === "lower" ? "Lower" : "Upper") + ')"/>');
       const label = edge.result === "winner" ? "V" : edge.result === "loser" ? "D" : ordinal(edge.result);
@@ -662,6 +664,14 @@
       const target = findEntry(matchId, latestEntries);
       if (!target) throw new Error("Esta partida não existe mais. Atualize a tabela.");
 
+      let selectedLane = "";
+      if (target.kind === "bracket") {
+        selectedLane = form.querySelector("[data-bracket-lane]")?.value || "";
+        if (!["upper", "lower", "final"].includes(selectedLane)) {
+          throw new Error("Defina se esta partida pertence à Upper Bracket, Lower Bracket ou Final.");
+        }
+      }
+
       let schedule = { mode: "none" };
       if (mode === "fixed") {
         const input = form.querySelector("[data-fixed-datetime]");
@@ -694,11 +704,7 @@
       }
 
       target.item.schedule = schedule;
-      if (target.kind === "bracket") {
-        const lane = form.querySelector("[data-bracket-lane]")?.value || "auto";
-        if (["upper", "lower", "final"].includes(lane)) target.item.bracketLane = lane;
-        else delete target.item.bracketLane;
-      }
+      if (target.kind === "bracket") target.item.bracketLane = selectedLane;
       const { error: saveError } = await supabaseClient
         .from("tournament_board_documents")
         .upsert({
