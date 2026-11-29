@@ -494,6 +494,10 @@
     if(value.startsWith("team:")){
       const teamId=value.slice(5);
       setTeamInSlot(teamId,nodeId,slot);
+      if(node.slots?.[slot]!==teamId){
+        board.edges.push(...oldEdges);
+        renderBoard();
+      }
       return;
     }
     const parts=value.split(":");
