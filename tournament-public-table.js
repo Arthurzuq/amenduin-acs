@@ -166,7 +166,7 @@
           '</div></section>';
       }).join("");
       const finalCell = placeFinal
-        ? '<section class="acs-horizontal-round acs-horizontal-final-round">' +
+        ? '<section class="acs-horizontal-round acs-horizontal-final-round" style="grid-column:' + columnCount + '">' +
           '<header>DECISÃO</header><div class="acs-horizontal-round-matches">' +
           (laneMatches.length ? laneMatches.map(matchCard).join("") : '<div class="acs-horizontal-round-empty">Final não definida</div>') +
           '</div></section>'
