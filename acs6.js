@@ -868,19 +868,26 @@
     if(boardBusy)return;
     boardBusy=true;$("#boardSaveButton").disabled=true;$("#boardSaveState").textContent="Salvando estrutura e conexões...";
     try{
+      const pendingClassification=[];
       for(const node of board.nodes.filter(item=>item.type!=="group")){
         if(!["upper","lower","final"].includes(node.bracketLane)){
-          throw new Error("Defina se "+nodeLabel(node)+" pertence à Upper Bracket, Lower Bracket ou Final.");
+          pendingClassification.push(nodeLabel(node)+" · faixa");
+          continue;
         }
         if(node.bracketLane==="final"){
           node.bracketRound=1;
         }else if(!Number.isInteger(Number(node.bracketRound))||Number(node.bracketRound)<1){
-          throw new Error("Defina a rodada de "+nodeLabel(node)+".");
+          pendingClassification.push(nodeLabel(node)+" · rodada");
+          continue;
         }
         const existing=rowForNode(node.id);
         if(existing&&(existing.match_id||existing.status==="completed")){
-          const expectedRound=Number(node.bracketRound)||1;
-          if(Number(existing.round_number)!==expectedRound){
+          const oldLane=existing.config?.bracket_lane;
+          const oldRound=existing.config?.bracket_round;
+          if(oldLane&&oldLane!==node.bracketLane){
+            throw new Error("A faixa de "+nodeLabel(node)+" não pode ser alterada depois de um resultado registrado.");
+          }
+          if(oldRound&&Number(oldRound)!==Number(node.bracketRound)){
             throw new Error("A rodada de "+nodeLabel(node)+" não pode ser alterada depois de um resultado registrado.");
           }
         }
@@ -906,13 +913,23 @@
           if(id){if(assigned.includes(id))throw new Error("Uma equipe não pode estar em mais de um grupo ou vaga inicial.");assigned.push(id);}
         });
       }
+      if(pendingClassification.length){
+        const {error}=await supabaseClient.from("tournament_board_documents").upsert({
+          tournament_id:tid,board_json:board,updated_by:currentUser.id,updated_at:new Date().toISOString()
+        },{onConflict:"tournament_id"});
+        if(error)throw error;
+        renderBoard();
+        window.dispatchEvent(new Event("acs:tournament-board-updated"));
+        $("#boardSaveState").textContent="Rascunho salvo · "+pendingClassification.length+" definição(ões) de faixa/rodada pendente(s). Os jogos e resultados existentes foram preservados.";
+        return;
+      }
       await syncBracketRows();
       const {error}=await supabaseClient.from("tournament_board_documents").upsert({tournament_id:tid,board_json:board,updated_by:currentUser.id,updated_at:new Date().toISOString()},{onConflict:"tournament_id"});
       if(error)throw error;
       renderBoard();
       window.dispatchEvent(new Event("acs:tournament-board-updated"));
       if(typeof window.ACS5_REFRESH_BRACKET_CHOICES==="function")await window.ACS5_REFRESH_BRACKET_CHOICES();
-      $("#boardSaveState").textContent="Organização salva · "+new Date().toLocaleTimeString("pt-BR");
+      $("#boardSaveState").textContent="Organização salva.";
     }catch(err){$("#boardSaveState").textContent="Falha ao salvar: "+(err?.message||"erro");}
     finally{boardBusy=false;$("#boardSaveButton").disabled=false;}
   }
