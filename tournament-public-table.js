@@ -319,6 +319,10 @@
         return;
       }
       const incoming = edges.filter((edge) => edge.to === node.id);
+      if (/^(grand\s*final|grande final|final)$/i.test(String(node.label || "").trim())) {
+        laneById.set(node.id, "final");
+        return;
+      }
       const hasLoser = incoming.some((edge) => edge.result === "loser");
       if (hasLoser) {
         laneById.set(node.id, "lower");
@@ -455,7 +459,9 @@
         escapeHtml(group.name || "Grupo") + '</h4></div><span>' + (group.teamIds || []).length + ' TIMES</span></div>' +
         '<p class="acs-group-format">Todos contra todos · a classificação define os confrontos seguintes</p>' +
         '<div class="acs-group-team-list">' + (teamsHtml || '<small>Equipes ainda não distribuídas.</small>') + '</div>' +
-        '<details class="acs-group-fixtures"><summary>Ver jogos da fase de grupos (' + fixtures.length + ')</summary>' +
+        '<details class="acs-group-fixtures" ' +
+          (fixtures.some((fixture) => entryByKey(fixture.bracketId || fixture.id)?.id === editingMatchId) ? "open" : "") +
+          '><summary>Ver jogos da fase de grupos (' + fixtures.length + ')</summary>' +
         '<div class="acs-group-fixture-list">' + (fixturesHtml || '<small>Sem jogos cadastrados.</small>') + '</div></details>' +
         qualifyHtml + '</article>';
     }
