@@ -235,27 +235,6 @@
       });
     });
   }
-  function slotMarkup(node,slot){
-    const edge=incomingFor(node.id,slot);
-    const row=rowForNode(node.id);
-    const teamId=row?(slot==="A"?row.team_a_id:row.team_b_id):null;
-    const source=edge?nodeById(edge.from):null;
-    const resolvedTeamId=edge?teamId:(node.slots?.[slot]||null);
-    const team=resolvedTeamId?teamById(resolvedTeamId):null;
-    const detail=edge
-      ?(team?team.name:("Aguardando "+resultLabel(edge.result).toLowerCase()+" de "+(source?nodeLabel(source):"outra partida")))
-      :(team?team.name:"Arraste um time aprovado para esta vaga");
-    const logo=team?(team.logo_url?'<img src="'+esc(team.logo_url)+'" alt="">':esc((team.tag||team.name||"ACS").slice(0,2).toUpperCase())):"＋";
-    const kind=edge?"linked":"initial";
-    return '<div class="board-slot-wrap">'+
-      '<button type="button" class="board-slot board-slot-'+kind+(team?" board-slot-filled":"")+(selectedTeamId&&!edge?" board-slot-ready":"")+'" data-connect-in="'+slot+'" data-node-id="'+esc(node.id)+'"'+(edge?' data-slot-linked="true"':' data-team-slot="'+slot+'"')+'>'+
-        '<span class="board-slot-side">'+slot+'</span><span class="board-slot-logo">'+logo+'</span>'+
-        '<span class="board-slot-copy"><b>'+esc(detail)+'</b><small>'+(edge?(team?"Classificada automaticamente":"Conectada · aguarda o placar"):(team?"Vaga inicial · clique para remover ou substituir":"VAGA INICIAL · receba um time aqui"))+'</small></span>'+
-        (edge?'<span class="board-slot-link">↖</span>':'')+
-      '</button>'+
-      (!edge&&team?'<button type="button" class="board-slot-clear" data-clear-team-slot="'+slot+'" data-node-id="'+esc(node.id)+'" title="Remover equipe desta vaga">×</button>':'')+
-    '</div>';
-  }
   function groupRows(group){
     return bracketRows.filter(row=>row.bracket_side==="groups"&&(row.group_id===group.id||row.config?.group_node_id===group.id));
   }
@@ -274,111 +253,198 @@
     if(!groupIsComplete(group))return null;
     return (groupStandings.get(group.id)||[]).find(row=>Number(row.rank)===Number(position))?.team_id||null;
   }
-  function groupCardMarkup(group){
-    const standings=groupStandings.get(group.id)||[];
-    const fixtures=group.fixtures||[];
-    const teamRows=(group.teamIds||[]).map(id=>{
-      const team=teamById(id);
-      return '<div class="board-group-team"><span class="board-chip-logo">'+(team.logo_url?'<img src="'+esc(team.logo_url)+'" alt="">':esc((team.tag||team.name||"ACS").slice(0,2).toUpperCase()))+'</span>'+
-        '<b>'+esc(team.name)+'</b><button type="button" data-remove-group-team="'+esc(id)+'" data-group-id="'+esc(group.id)+'" title="Remover do grupo" '+(groupHasResults(group)?"disabled":"")+'>×</button></div>';
-    }).join("");
-    const fixtureRows=fixtures.map((fixture,index)=>{
-      const fixtureId=fixture.bracketId||fixture.id;
-      const row=bracketRows.find(item=>item.id===fixtureId);
-      const state=row?.status==="completed"?"Concluída":"Aguardando placar";
-      return '<div class="board-group-fixture"><div class="board-group-fixture-summary"><span>R'+Number(fixture.round||1)+'</span><b>'+esc(teamById(fixture.teamA).name)+'</b><i>×</i><b>'+esc(teamById(fixture.teamB).name)+'</b><small class="'+(row?.status==="completed"?"done":"")+'">'+state+'</small></div>'+
-        '</div>';
-    }).join("");
-    const table=standings.length
-      ?'<div class="board-group-table"><div class="board-group-head"><b>#</b><b>Equipe</b><b>J</b><b>V</b><b>D</b><b>Pts</b></div>'+
-        standings.map(row=>'<div><b>'+esc(row.rank??"—")+'</b><span>'+esc(teamById(row.team_id).name)+'</span><span>'+Number(row.played||0)+'</span><span>'+Number(row.wins||0)+'</span><span>'+Number(row.losses||0)+'</span><strong>'+Number(row.points||0)+'</strong></div>').join("")+'</div>'
-      :'<div class="board-group-empty">A classificação aparecerá conforme os placares forem registrados.</div>';
-    const complete=groupIsComplete(group);
-    const qualifierCount=Math.max(2,Math.min(8,group.teamIds.length||2));
-    const outputs=Array.from({length:qualifierCount},(_,i)=>{
-      const result="place_"+(i+1),teamId=groupPlacementTeam(group,i+1);
-      return '<button type="button" class="board-output board-group-output '+(pendingOutput?.id===group.id&&pendingOutput.result===result?"active":"")+'" data-connect-out="'+result+'" data-node-id="'+esc(group.id)+'" title="Conectar o '+(i+1)+'º colocado a uma vaga do mata-mata">'+
-        (i+1)+'º lugar'+(teamId?" · "+esc(teamById(teamId).name):"")+'</button>';
-    }).join("");
-    return '<article class="board-node board-node-group" data-board-node="'+esc(group.id)+'" style="left:'+group.x+'px;top:'+group.y+'px">'+
-      '<header data-board-drag-handle><span>'+esc(group.name||"Grupo")+'</span><span class="board-node-status '+(complete?"done":"")+'">'+(complete?"CONCLUÍDO":"FASE DE GRUPOS")+'</span><button type="button" data-delete-board-node="'+esc(group.id)+'" title="Remover grupo">×</button></header>'+
-      '<div class="board-group-content">'+
-        '<div class="board-group-teams">'+(teamRows||'<small class="board-group-empty">Nenhuma equipe neste grupo.</small>')+
-          '<button type="button" class="board-group-drop" data-group-drop="true" data-group-id="'+esc(group.id)+'" '+(groupHasResults(group)?"disabled":"")+'>'+
-            (selectedTeamId?"Adicionar "+esc(teamById(selectedTeamId).name)+" aqui":"＋ Arraste ou selecione equipes para este grupo")+'</button></div>'+
-        '<div class="board-group-section"><b>CONFRONTOS · TODOS CONTRA TODOS</b>'+
-          (fixtureRows||'<small class="board-group-empty">Adicione pelo menos duas equipes para gerar os confrontos.</small>')+'</div>'+
-        '<div class="board-group-section"><b>CLASSIFICAÇÃO</b>'+table+'</div>'+
-        '<div class="board-group-section"><b>AVANÇO PARA O MATA-MATA</b>'+
-          '<small class="board-group-advance-note">'+(complete?"Grupo concluído. Conecte as colocações às vagas iniciais das partidas.":"As colocações serão liberadas depois que todos os confrontos do grupo tiverem placar.")+'</small>'+
-          '<div class="board-connectors">'+outputs+'</div></div>'+
+  function sourceToken(edge){
+    if(!edge)return "";
+    const source=nodeById(edge.from);
+    if(source?.type==="group")return "group:"+edge.from+":"+edge.result;
+    return "match:"+edge.from+":"+edge.result;
+  }
+  function sourceLabel(node,slot){
+    const edge=incomingFor(node.id,slot);
+    if(edge){
+      const source=nodeById(edge.from);
+      if(source?.type==="group")return resultLabel(edge.result)+" do "+(source.name||"grupo");
+      return resultLabel(edge.result)+" de "+(source?nodeLabel(source):"outra partida");
+    }
+    const teamId=node.slots?.[slot];
+    return teamId?teamById(teamId).name:"Escolha quem entra nesta vaga";
+  }
+  function canUseSource(from,result,to,slot){
+    if(from===to)return false;
+    const occupiedOutput=board.edges.some(edge=>
+      edge.from===from&&edge.result===result&&!(edge.to===to&&edge.slot===slot)
+    );
+    if(occupiedOutput)return false;
+    const previous=board.edges.filter(edge=>!(edge.to===to&&edge.slot===slot));
+    const targetSeen=new Set();
+    const reaches=(current,targetId)=>{
+      if(current===targetId)return true;
+      if(targetSeen.has(current))return false;
+      targetSeen.add(current);
+      return previous.filter(edge=>edge.from===current).some(edge=>reaches(edge.to,targetId));
+    };
+    return !reaches(to,from);
+  }
+  function matchSourceOptions(node,slot){
+    const currentEdge=incomingFor(node.id,slot);
+    const selected=currentEdge?sourceToken(currentEdge):(node.slots?.[slot]?"team:"+node.slots[slot]:"");
+    const options=['<option value="">Escolha uma origem...</option>'];
+    approvedTeams.forEach(team=>{
+      options.push('<option value="team:'+esc(team.id)+'" '+(selected==="team:"+team.id?"selected":"")+'>'+esc(team.name)+' · equipe direta</option>');
+    });
+    board.nodes.filter(item=>item.type==="group").forEach(group=>{
+      const count=Math.max(2,Math.min(8,(group.teamIds||[]).length||2));
+      for(let position=1;position<=count;position++){
+        const value="group:"+group.id+":place_"+position;
+        const edgeAlreadyUsed=board.edges.some(edge=>edge.from===group.id&&edge.result==="place_"+position&&!(edge.to===node.id&&edge.slot===slot));
+        if(edgeAlreadyUsed&&selected!==value)continue;
+        options.push('<option value="'+esc(value)+'" '+(selected===value?"selected":"")+'>'+position+'º lugar · '+esc(group.name||"Grupo")+'</option>');
+      }
+    });
+    board.nodes.filter(item=>item.type!=="group"&&item.id!==node.id).forEach(source=>{
+      ["winner","loser"].forEach(result=>{
+        const value="match:"+source.id+":"+result;
+        if(!canUseSource(source.id,result,node.id,slot)&&selected!==value)return;
+        options.push('<option value="'+esc(value)+'" '+(selected===value?"selected":"")+'>'+
+          (result==="winner"?"Vencedor de ":"Perdedor de ")+esc(nodeLabel(source))+'</option>');
+      });
+    });
+    return options.join("");
+  }
+  function matchSlotEditor(node,slot){
+    return '<label class="structured-match-slot"><span>VAGA '+slot+'</span><select data-match-source data-node-id="'+esc(node.id)+'" data-match-slot="'+slot+'">'+
+      matchSourceOptions(node,slot)+'</select><small>'+esc(sourceLabel(node,slot))+'</small></label>';
+  }
+  function routeTargetOptions(node,result){
+    const current=board.edges.find(edge=>edge.from===node.id&&edge.result===result);
+    const selected=current?current.to+":"+current.slot:"";
+    const options=['<option value="">Não encaminhar</option>'];
+    board.nodes.filter(item=>item.type!=="group"&&item.id!==node.id).forEach(target=>{
+      ["A","B"].forEach(slot=>{
+        const incoming=incomingFor(target.id,slot);
+        if(incoming&&!(incoming.from===node.id&&incoming.result===result))return;
+        const value=target.id+":"+slot;
+        options.push('<option value="'+esc(value)+'" '+(selected===value?"selected":"")+'>'+
+          esc(nodeLabel(target))+' · vaga '+slot+'</option>');
+      });
+    });
+    return options.join("");
+  }
+  function structuredMatchCard(node){
+    const row=rowForNode(node.id);
+    const status=row?.status==="completed"?"CONCLUÍDA":row?.status==="ready"?"PRONTA":"AGUARDANDO";
+    const lane=node.bracketLane||"";
+    const round=Number(node.bracketRound)||0;
+    const laneOptions=[
+      '<option value="" '+(!lane?"selected":"")+' disabled>Escolha a faixa</option>',
+      '<option value="upper" '+(lane==="upper"?"selected":"")+'>Upper Bracket</option>',
+      '<option value="lower" '+(lane==="lower"?"selected":"")+'>Lower Bracket</option>',
+      '<option value="final" '+(lane==="final"?"selected":"")+'>Final</option>'
+    ].join("");
+    const roundOptions=[
+      '<option value="" '+(!round?"selected":"")+' disabled>Escolha a rodada</option>',
+      ...Array.from({length:12},(_,i)=>i+1).map(value=>
+        '<option value="'+value+'" '+(round===value?"selected":"")+'>Rodada '+value+'</option>')
+    ].join("");
+    const winnerEdge=board.edges.find(edge=>edge.from===node.id&&edge.result==="winner");
+    const loserEdge=board.edges.find(edge=>edge.from===node.id&&edge.result==="loser");
+    const winnerDest=winnerEdge?nodeLabel(nodeById(winnerEdge.to))+" · vaga "+winnerEdge.slot:"Sem destino definido";
+    const loserDest=loserEdge?nodeLabel(nodeById(loserEdge.to))+" · vaga "+loserEdge.slot:"Sem destino definido";
+    return '<article class="structured-match-card" data-structured-match="'+esc(node.id)+'">'+
+      '<header class="structured-match-head"><div><b>'+esc(nodeLabel(node))+'</b><span>'+status+'</span></div>'+
+      '<button type="button" class="btn btn-danger btn-small" data-delete-board-node="'+esc(node.id)+'" title="Remover partida">×</button></header>'+
+      '<div class="structured-match-classification">'+
+        '<label><span>FAIXA</span><select data-match-lane data-node-id="'+esc(node.id)+'">'+laneOptions+'</select></label>'+
+        '<label><span>RODADA</span><select data-match-round data-node-id="'+esc(node.id)+'" '+(lane==="final"?"disabled":"")+'>'+roundOptions+'</select></label>'+
+      '</div>'+
+      '<div class="structured-match-slots">'+matchSlotEditor(node,"A")+matchSlotEditor(node,"B")+'</div>'+
+      (row?.winner_team_id?'<p class="structured-match-result">Vencedor: <b>'+esc(teamById(row.winner_team_id).name)+'</b></p>':"")+
+      '<div class="structured-match-routing">'+
+        '<label><span>SE VENCER, AVANÇA PARA</span><select data-match-route data-node-id="'+esc(node.id)+'" data-route-result="winner">'+routeTargetOptions(node,"winner")+'</select><small>'+esc(winnerDest)+'</small></label>'+
+        '<label><span>SE PERDER, AVANÇA PARA</span><select data-match-route data-node-id="'+esc(node.id)+'" data-route-result="loser">'+routeTargetOptions(node,"loser")+'</select><small>'+esc(loserDest)+'</small></label>'+
       '</div></article>';
   }
-  function renderBoard(){
-    const tray=$("#tournamentTeamTray"),count=$("#boardTeamCount"),nodes=$("#tournamentBoardNodes"),empty=$(".board-empty-hint");
-    if(!tray||!nodes)return;
-    const assigned=new Set();
-    board.nodes.filter(node=>node.type==="group").forEach(group=>(group.teamIds||[]).forEach(id=>assigned.add(id)));
-    board.nodes.filter(node=>node.type!=="group").forEach(node=>{
-      ["A","B"].forEach(slot=>{if(!incomingFor(node.id,slot)&&node.slots?.[slot])assigned.add(node.slots[slot]);});
-    });
-    const available=approvedTeams.filter(team=>!assigned.has(team.id));
-    count.textContent=approvedTeams.length+" equipe(s) aprovadas";
-    tray.innerHTML=available.length?available.map(team=>
-      '<button type="button" class="board-team-chip profile-'+esc(team.frame_color||"blue")+(selectedTeamId===team.id?" selected":"")+'" data-tray-team="'+esc(team.id)+'">'+
-        '<span class="board-chip-logo">'+(team.logo_url?'<img src="'+esc(team.logo_url)+'" alt="">':esc((team.tag||team.name).slice(0,2).toUpperCase()))+'</span>'+
-        '<b class="name-'+esc(team.name_color||"white")+'">'+esc(team.name)+'</b><small>'+(selectedTeamId===team.id?"Selecionado · clique numa vaga inicial ou grupo":"Arraste ou selecione")+'</small></button>'
-    ).join(""):'<div class="market-empty">Todos os times aprovados já foram distribuídos.</div>';
-    nodes.innerHTML=board.nodes.map(node=>{
-      if(node.type==="group")return groupCardMarkup(node);
-      const row=rowForNode(node.id);
-      const state=row?.status==="completed"?"CONCLUÍDA":row?.status==="ready"?"PRONTA PARA PLACAR":"AGUARDANDO TIMES";
-      const winner=row?.winner_team_id?teamById(row.winner_team_id).name:null;
-      const loser=row?.winner_team_id?teamById(row.winner_team_id===row.team_a_id?row.team_b_id:row.team_a_id).name:null;
-      const loserEdge=board.edges.find(edge=>edge.from===node.id&&edge.result==="loser");
-      const resultSummary=row?.status==="completed"
-        ?'<div class="board-match-result"><b>Vencedor: '+esc(winner||"—")+'</b><small>Perdedor: '+esc(loser||"—")+(loserEdge?" · encaminhado":" · eliminado")+'</small></div>'
-        :'';
-      return '<article class="board-node board-node-match" data-board-node="'+esc(node.id)+'" style="left:'+node.x+'px;top:'+node.y+'px">'+
-        '<header data-board-drag-handle><span>'+esc(nodeLabel(node))+'</span><span class="board-node-status '+(row?.status==="completed"?"done":row?.status==="ready"?"ready":"")+'">'+state+'</span><button type="button" data-delete-board-node="'+esc(node.id)+'" title="Remover">×</button></header>'+
-        '<div class="board-node-slots">'+slotMarkup(node,"A")+slotMarkup(node,"B")+'</div>'+resultSummary+
-        '<div class="board-connectors">'+
-          '<button type="button" class="board-output '+(pendingOutput?.id===node.id&&pendingOutput.result==="winner"?"active":"")+'" data-connect-out="winner" data-node-id="'+esc(node.id)+'">↗ Vencedor</button>'+
-          '<button type="button" class="board-output '+(pendingOutput?.id===node.id&&pendingOutput.result==="loser"?"active":"")+'" data-connect-out="loser" data-node-id="'+esc(node.id)+'">↘ Perdedor</button>'+
-        '</div></article>';
+  function organizerGroupCard(group){
+    const standings=groupStandings.get(group.id)||[];
+    const fixtures=group.fixtures||[];
+    const complete=groupIsComplete(group);
+    const teams=(group.teamIds||[]).map(id=>{
+      const team=teamById(id);
+      return '<div class="structured-group-team"><b>'+esc(team.name)+'</b><button type="button" data-remove-group-team="'+esc(id)+'" data-group-id="'+esc(group.id)+'" '+(groupHasResults(group)?"disabled":"")+' title="Remover">×</button></div>';
     }).join("");
-    if(empty)empty.style.display=board.nodes.length?"none":"block";
-    drawWires();
+    const available=approvedTeams.filter(team=>!(group.teamIds||[]).includes(team.id));
+    const addOptions=available.map(team=>'<option value="'+esc(team.id)+'">'+esc(team.name)+'</option>').join("");
+    const table=standings.length
+      ?'<div class="structured-group-standings"><div><b>#</b><b>Equipe</b><b>J</b><b>V</b><b>P</b></div>'+
+        standings.map(row=>'<div><b>'+esc(row.rank??"—")+'</b><span>'+esc(teamById(row.team_id).name)+'</span><span>'+Number(row.played||0)+'</span><span>'+Number(row.wins||0)+'</span><strong>'+Number(row.points||0)+'</strong></div>').join("")+'</div>'
+      :'<p class="structured-group-muted">A classificação aparece quando os resultados forem registrados.</p>';
+    const fixturesSummary=fixtures.length
+      ?'<details class="structured-group-fixtures"><summary>Confrontos gerados automaticamente · '+fixtures.length+'</summary><div>'+
+        fixtures.map((fixture,index)=>{
+          const fixtureRow=bracketRows.find(item=>item.id===(fixture.bracketId||fixture.id));
+          return '<div><span>R'+Number(fixture.round||1)+' · J'+(index+1)+'</span><b>'+esc(teamById(fixture.teamA).name)+'</b><i>×</i><b>'+esc(teamById(fixture.teamB).name)+'</b><small>'+(fixtureRow?.status==="completed"?"Concluída":"Pendente")+'</small></div>';
+        }).join("")+'</div></details>'
+      :'';
+    const qualifierCount=Math.max(2,Math.min(8,(group.teamIds||[]).length||2));
+    const connected=board.edges.filter(edge=>edge.from===group.id&&/^place_[1-8]$/.test(edge.result||""));
+    const qualifierMarkup=connected.length
+      ?connected.sort((a,b)=>Number(a.result.slice(6))-Number(b.result.slice(6))).map(edge=>
+        '<span class="structured-group-qualifier" data-group-output="'+esc(group.id+":"+edge.result)+'">'+
+        ordinal(edge.result)+' → '+esc(nodeLabel(nodeById(edge.to)))+' · '+edge.slot+'</span>').join("")
+      :'<small class="structured-group-muted">Defina as vagas do grupo nas partidas usando os campos de origem.</small>';
+    return '<article class="structured-group-card" data-organizer-group="'+esc(group.id)+'">'+
+      '<header><div><small>FASE DE GRUPOS</small><b>'+esc(group.name||"Grupo")+'</b><span>'+(complete?"CONCLUÍDO":"TODOS CONTRA TODOS")+'</span></div>'+
+      '<button type="button" class="btn btn-danger btn-small" data-delete-board-node="'+esc(group.id)+'">×</button></header>'+
+      '<div class="structured-group-teams">'+(teams||'<small>Nenhuma equipe neste grupo.</small>')+'</div>'+
+      '<div class="structured-group-add"><select data-group-team-select><option value="">Adicionar equipe...</option>'+addOptions+'</select>'+
+        '<button type="button" class="btn btn-ghost btn-small" data-group-add-team="'+esc(group.id)+'" '+(!available.length||groupHasResults(group)?"disabled":"")+'>Adicionar</button></div>'+
+      fixturesSummary+table+
+      '<div class="structured-group-advancement"><b>CLASSIFICADOS</b>'+qualifierMarkup+'</div>'+
+    '</article>';
+  }
+  function organizerLaneMarkup(lane,label){
+    const laneNodes=board.nodes.filter(node=>node.type!=="group"&&node.bracketLane===lane);
+    if(lane==="final"){
+      return '<section class="structured-bracket-lane lane-final"><header><div><small>DECISÃO</small><b>FINAL</b></div>'+
+        (!laneNodes.length?'<button type="button" class="btn btn-primary btn-small" data-add-final>＋ Criar final</button>':"")+'</header>'+
+        '<div class="structured-final-matches">'+(laneNodes.length?laneNodes.map(structuredMatchCard).join(""):'<p class="structured-lane-empty">A partida final será criada aqui.</p>')+'</div></section>';
+    }
+    const rounds=[...new Set(laneNodes.map(node=>Number(node.bracketRound)).filter(value=>Number.isInteger(value)&&value>0))].sort((a,b)=>a-b);
+    const nextRound=(rounds.length?Math.max(...rounds):0)+1;
+    const roundMarkup=rounds.map(round=>{
+      const matches=laneNodes.filter(node=>Number(node.bracketRound)===round);
+      return '<section class="structured-bracket-round"><header><b>RODADA '+round+'</b>'+
+        '<button type="button" class="btn btn-ghost btn-small" data-add-match-lane="'+lane+'" data-round="'+round+'">＋ Partida</button></header>'+
+        '<div class="structured-round-match-list">'+matches.map(structuredMatchCard).join("")+'</div></section>';
+    }).join("");
+    const unrounded=laneNodes.filter(node=>!Number.isInteger(Number(node.bracketRound))||Number(node.bracketRound)<1);
+    return '<section class="structured-bracket-lane lane-'+lane+'"><header><div><small>CHAVE ELIMINATÓRIA</small><b>'+label+'</b></div>'+
+      '<button type="button" class="btn btn-ghost btn-small" data-add-round-lane="'+lane+'">＋ '+(rounds.length?"Próxima rodada":"Criar rodada 1")+'</button></header>'+
+      '<div class="structured-bracket-rounds">'+roundMarkup+'</div>'+
+      (unrounded.length?'<div class="structured-lane-unrounded">'+unrounded.map(structuredMatchCard).join("")+'</div>':"")+
+      (!laneNodes.length?'<p class="structured-lane-empty">Nenhuma partida nesta chave.</p>':"")+
+      '</section>';
+  }
+  function organizerUnassignedMarkup(){
+    const pending=board.nodes.filter(node=>node.type!=="group"&&
+      (!["upper","lower","final"].includes(node.bracketLane)||
+       (node.bracketLane!=="final"&&(!Number.isInteger(Number(node.bracketRound))||Number(node.bracketRound)<1))));
+    if(!pending.length)return "";
+    return '<section class="structured-unassigned-matches"><header><b>PARTIDAS PARA CLASSIFICAR</b><small>Escolha a faixa e a rodada de cada partida antes de salvar.</small></header>'+
+      '<div>'+pending.map(structuredMatchCard).join("")+'</div></section>';
+  }
+  function renderBoard(){
+    const groupsHost=$("#tournamentBoardGroups"),lanesHost=$("#tournamentBoardLanes");
+    if(!groupsHost||!lanesHost)return;
+    const groups=board.nodes.filter(node=>node.type==="group");
+    groupsHost.innerHTML=groups.length?groups.map(organizerGroupCard).join(""):'<div class="structured-no-groups">Nenhum grupo criado. Use “Criar grupo” para iniciar a fase de grupos.</div>';
+    lanesHost.innerHTML=organizerUnassignedMarkup()+
+      organizerLaneMarkup("upper","UPPER BRACKET")+
+      organizerLaneMarkup("lower","LOWER BRACKET")+
+      organizerLaneMarkup("final","FINAL");
     bindBoardControls();
   }
-  function drawWires(){
-    const svg=$("#tournamentBoardWires"),c=canvas();if(!svg||!c)return;
-    const rect=c.getBoundingClientRect();
-    const width=Math.max(c.scrollWidth,c.clientWidth),height=Math.max(c.scrollHeight,c.clientHeight);
-    svg.setAttribute("width",width);svg.setAttribute("height",height);svg.setAttribute("viewBox","0 0 "+width+" "+height);
-    const paths=board.edges.map(e=>{
-      const from=$$("[data-connect-out]").find(el=>el.dataset.nodeId===e.from&&el.dataset.connectOut===e.result);
-      const to=$$("[data-connect-in]").find(el=>el.dataset.nodeId===e.to&&el.dataset.connectIn===e.slot);
-      if(!from||!to)return "";
-      const a=from.getBoundingClientRect(),b=to.getBoundingClientRect();
-      const x1=a.right-rect.left+c.scrollLeft,y1=a.top+a.height/2-rect.top+c.scrollTop;
-      const x2=b.left-rect.left+c.scrollLeft,y2=b.top+b.height/2-rect.top+c.scrollTop;
-      const mid=Math.max(x1+40,(x1+x2)/2);
-      return '<path class="board-wire" d="M '+x1+' '+y1+' C '+mid+' '+y1+', '+mid+' '+y2+', '+x2+' '+y2+'" marker-end="url(#boardArrow)"/>'+
-        '<text x="'+mid+'" y="'+((y1+y2)/2-7)+'">'+esc(resultLabel(e.result))+'</text>';
-    }).join("");
-    let temporary="";
-    if(connectionDrag){
-      const port=$$("[data-connect-out]").find(el=>el.dataset.nodeId===connectionDrag.id&&el.dataset.connectOut===connectionDrag.result);
-      if(port){
-        const a=port.getBoundingClientRect(),x1=a.right-rect.left+c.scrollLeft,y1=a.top+a.height/2-rect.top+c.scrollTop;
-        const x2=connectionDrag.clientX-rect.left+c.scrollLeft,y2=connectionDrag.clientY-rect.top+c.scrollTop,mid=Math.max(x1+35,(x1+x2)/2);
-        temporary='<path class="board-wire board-wire-draft" d="M '+x1+' '+y1+' C '+mid+' '+y1+', '+mid+' '+y2+', '+x2+' '+y2+'"/>';
-      }
-    }
-    svg.innerHTML='<defs><marker id="boardArrow" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto"><path d="M0,0 L0,6 L8,3 z"/></marker></defs>'+paths+temporary;
-  }
-  function validateConnection(from,result,to,slot,allowCompleted){
+    function validateConnection(from,result,to,slot,allowCompleted){
     const source=nodeById(from),target=nodeById(to);
     if(from===to){notify("Uma fase não pode alimentar uma vaga dela mesma.");return false;}
     if(!source||!target||target.type==="group"){notify("Partida de origem ou destino não encontrada.");return false;}
@@ -409,27 +475,99 @@
     board.edges.push({id:uuid(),from,result,to:targetId,slot});
     pendingOutput=null;selectedTeamId=null;queueSave();return true;
   }
+  function setStructuredMatchSource(nodeId,slot,value){
+    const node=nodeById(nodeId);if(!node)return;
+    const oldEdges=board.edges.filter(edge=>edge.to===nodeId&&edge.slot===slot);
+    board.edges=board.edges.filter(edge=>!(edge.to===nodeId&&edge.slot===slot));
+    if(!value){
+      node.slots[slot]=null;queueSave();return;
+    }
+    if(value.startsWith("team:")){
+      const teamId=value.slice(5);
+      setTeamInSlot(teamId,nodeId,slot);
+      return;
+    }
+    const parts=value.split(":");
+    const kind=parts[0],from=parts[1],result=parts[2];
+    if(!from||!result||!validateConnection(from,result,nodeId,slot,true)){
+      board.edges.push(...oldEdges);renderBoard();return;
+    }
+    if(board.edges.some(edge=>edge.from===from&&edge.result===result)){
+      notify("Este resultado já está encaminhado para outra vaga. Remova a ligação anterior primeiro.");
+      board.edges.push(...oldEdges);renderBoard();return;
+    }
+    node.slots[slot]=null;
+    board.edges.push({id:uuid(),from,result,to:nodeId,slot});
+    queueSave();
+  }
+  function setStructuredMatchRoute(nodeId,result,value){
+    const node=nodeById(nodeId);if(!node)return;
+    const oldEdges=board.edges.filter(edge=>edge.from===nodeId&&edge.result===result);
+    board.edges=board.edges.filter(edge=>!(edge.from===nodeId&&edge.result===result));
+    if(!value){queueSave();return;}
+    const [targetId,slot]=value.split(":");
+    if(!targetId||!slot||incomingFor(targetId,slot)){
+      notify("Essa vaga já está ocupada. Escolha outra.");
+      board.edges.push(...oldEdges);renderBoard();return;
+    }
+    if(!validateConnection(nodeId,result,targetId,slot,true)){
+      board.edges.push(...oldEdges);renderBoard();return;
+    }
+    board.edges.push({id:uuid(),from:nodeId,result,to:targetId,slot});
+    queueSave();
+  }
+  function addStructuredMatch(lane,round){
+    if(lane==="final"&&board.nodes.some(node=>node.type!=="group"&&node.bracketLane==="final")){
+      notify("A partida final já existe.");return;
+    }
+    const node={id:uuid(),type:"match",slots:{A:null,B:null},bracketLane:lane,
+      bracketRound:lane==="final"?1:Number(round)||1,x:0,y:0};
+    board.nodes.push(node);queueSave();
+  }
+  function addStructuredRound(lane){
+    const rounds=board.nodes.filter(node=>node.type!=="group"&&node.bracketLane===lane)
+      .map(node=>Number(node.bracketRound)).filter(value=>Number.isInteger(value)&&value>0);
+    const next=(rounds.length?Math.max(...rounds):0)+1;
+    addStructuredMatch(lane,next);
+  }
   function bindBoardControls(){
-    $$("[data-tray-team]").forEach(btn=>{
-      btn.addEventListener("click",()=>{
-        if(suppressTrayClick){suppressTrayClick=false;return;}
-        selectedTeamId=selectedTeamId===btn.dataset.trayTeam?null:btn.dataset.trayTeam;
-        pendingOutput=null;renderBoard();
-      });
-      btn.addEventListener("pointerdown",e=>startBoardDrag(e,{kind:"team",teamId:btn.dataset.trayTeam}));
-    });
-    $$("[data-group-drop]").forEach(target=>target.addEventListener("click",()=>{
-      if(selectedTeamId)setTeamInGroup(selectedTeamId,target.dataset.groupId);
-    }));
     $$("[data-remove-group-team]").forEach(btn=>btn.addEventListener("click",()=>{
       const group=nodeById(btn.dataset.groupId);
       if(!group||groupHasResults(group)){notify("Não é possível alterar equipes depois que o grupo já tem resultados.");return;}
       group.teamIds=group.teamIds.filter(id=>id!==btn.dataset.removeGroupTeam);
       rebuildGroupFixtures(group);queueSave();
     }));
-    $("[data-board-drag-handle]").forEach(handle=>handle.addEventListener("pointerdown",e=>{
-      if(e.target.closest("button"))return;
-      startBoardDrag(e,{kind:"node",nodeId:handle.closest("[data-board-node]")?.dataset.boardNode});
+    $$("[data-group-add-team]").forEach(btn=>btn.addEventListener("click",()=>{
+      const group=nodeById(btn.dataset.groupAddTeam);
+      const select=btn.closest("[data-organizer-group]")?.querySelector("[data-group-team-select]");
+      if(!group||!select?.value)return;
+      setTeamInGroup(select.value,group.id);
+    }));
+    $$("[data-add-match-lane]").forEach(btn=>btn.addEventListener("click",()=>{
+      addStructuredMatch(btn.dataset.addMatchLane,Number(btn.dataset.round));
+    }));
+    $$("[data-add-round-lane]").forEach(btn=>btn.addEventListener("click",()=>{
+      addStructuredRound(btn.dataset.addRoundLane);
+    }));
+    $$("[data-add-final]").forEach(btn=>btn.addEventListener("click",()=>addStructuredMatch("final",1)));
+    $$("[data-match-source]").forEach(select=>select.addEventListener("change",()=>{
+      setStructuredMatchSource(select.dataset.nodeId,select.dataset.matchSlot,select.value);
+    }));
+    $$("[data-match-route]").forEach(select=>select.addEventListener("change",()=>{
+      setStructuredMatchRoute(select.dataset.nodeId,select.dataset.routeResult,select.value);
+    }));
+    $$("[data-match-lane]").forEach(select=>select.addEventListener("change",()=>{
+      const node=nodeById(select.dataset.nodeId);if(!node)return;
+      if(rowForNode(node.id)?.status==="completed"){notify("Não altere a faixa de uma partida que já foi concluída.");renderBoard();return;}
+      node.bracketLane=select.value||null;
+      if(node.bracketLane==="final")node.bracketRound=1;
+      queueSave();
+    }));
+    $$("[data-match-round]").forEach(select=>select.addEventListener("change",()=>{
+      const node=nodeById(select.dataset.nodeId);if(!node)return;
+      if(rowForNode(node.id)?.status==="completed"){notify("Não altere a rodada de uma partida que já foi concluída.");renderBoard();return;}
+      node.bracketRound=select.value?Number(select.value):null;
+      queueSave();
     }));
     $$("[data-delete-board-node]").forEach(btn=>btn.addEventListener("click",()=>{
       const id=btn.dataset.deleteBoardNode,node=nodeById(id),row=rowForNode(id);
@@ -441,29 +579,10 @@
       clearScheduleReferences(removedMatchIds);
       board.nodes=board.nodes.filter(n=>n.id!==id);
       board.edges=board.edges.filter(e=>e.from!==id&&e.to!==id);
-      pendingOutput=null;queueSave();
-    }));
-    $$("[data-connect-out]").forEach(btn=>{
-      btn.addEventListener("pointerdown",e=>startConnectionDrag(e,{id:btn.dataset.nodeId,result:btn.dataset.connectOut}));
-      btn.addEventListener("click",()=>{
-        if(suppressConnectorClick){suppressConnectorClick=false;return;}
-        pendingOutput={id:btn.dataset.nodeId,result:btn.dataset.connectOut};selectedTeamId=null;
-        renderBoard();
-        $("#boardSaveState").textContent="Saída selecionada: "+resultLabel(btn.dataset.connectOut)+". Clique numa entrada A/B ou arraste até ela.";
-      });
-    });
-    $$("[data-connect-in]").forEach(btn=>btn.addEventListener("click",()=>{
-      if(pendingOutput){connectOutputToSlot(btn.dataset.nodeId,btn.dataset.connectIn);return;}
-      if(selectedTeamId&&!btn.dataset.slotLinked&&btn.dataset.teamSlot){
-        setTeamInSlot(selectedTeamId,btn.dataset.nodeId,btn.dataset.teamSlot);return;
-      }
-    }));
-    $$("[data-clear-team-slot]").forEach(btn=>btn.addEventListener("click",()=>{
-      const node=nodeById(btn.dataset.nodeId);if(!node)return;
-      node.slots[btn.dataset.clearTeamSlot]=null;queueSave();
+      queueSave();
     }));
   }
-  function setTeamInGroup(teamId,groupId){
+    function setTeamInGroup(teamId,groupId){
     const group=nodeById(groupId);if(!group||group.type!=="group")return;
     if(groupHasResults(group)){notify("Este grupo já possui resultados. Não é possível alterar sua composição.");return;}
     const oldGroup=board.nodes.find(n=>n.type==="group"&&n.id!==groupId&&(n.teamIds||[]).includes(teamId));
@@ -564,10 +683,8 @@
     const group={id:uuid(),type:"group",name,teamIds:[],fixtures:[],x:65+(index%3)*430,y:620+Math.floor(index/3)*430};
     board.nodes.push(group);selectedTeamId=null;pendingOutput=null;queueSave();
   }
-  function addMatchNode(){
-    const index=board.nodes.filter(n=>n.type!=="group").length;
-    const node={id:uuid(),type:"match",slots:{A:null,B:null},x:65+(index%4)*390,y:55+Math.floor(index/4)*245};
-    board.nodes.push(node);selectedTeamId=null;pendingOutput=null;queueSave();
+  function addMatchNode(lane,round){
+    addStructuredMatch(lane||"upper",Number(round)||1);
   }
   function nodeRound(id,seen){
     if(nodeById(id)?.type==="group")return 0;
@@ -638,8 +755,10 @@
       };
       const teamA=incomingA?sourceTeam(incomingA):(node.slots?.A||null);
       const teamB=incomingB?sourceTeam(incomingB):(node.slots?.B||null);
-      const round=nodeRound(node.id);
-      const matchNumber=games.filter(item=>nodeRound(item.id)===round).indexOf(node)+1;
+      const round=Number(node.bracketRound);
+      if(!Number.isInteger(round)||round<1)throw new Error("Defina a rodada de "+nodeLabel(node)+".");
+      const sameRound=games.filter(item=>Number(item.bracketRound)===round);
+      const matchNumber=sameRound.indexOf(node)+1;
       rows.push({
         id:node.bracketId,tournament_id:tid,stage_id:boardStageId,bracket_side:"main",
         round_number:Math.max(1,round),match_number:matchNumber,team_a_id:teamA,team_b_id:teamB,
@@ -649,7 +768,7 @@
         team_b_source_result:incomingB&&["winner","loser"].includes(incomingB.result)?incomingB.result:null,
         match_id:current?.match_id||null,winner_team_id:current?.winner_team_id||null,
         status:current?.status==="completed"?"completed":teamA&&teamB?"ready":"pending",
-        config:{board_node_id:node.id}
+        config:{board_node_id:node.id,bracket_lane:node.bracketLane,bracket_round:round}
       });
     });
     groups.forEach(group=>{
@@ -751,6 +870,23 @@
     if(boardBusy)return;
     boardBusy=true;$("#boardSaveButton").disabled=true;$("#boardSaveState").textContent="Salvando estrutura e conexões...";
     try{
+      for(const node of board.nodes.filter(item=>item.type!=="group")){
+        if(!["upper","lower","final"].includes(node.bracketLane)){
+          throw new Error("Defina se "+nodeLabel(node)+" pertence à Upper Bracket, Lower Bracket ou Final.");
+        }
+        if(node.bracketLane==="final"){
+          node.bracketRound=1;
+        }else if(!Number.isInteger(Number(node.bracketRound))||Number(node.bracketRound)<1){
+          throw new Error("Defina a rodada de "+nodeLabel(node)+".");
+        }
+        const existing=rowForNode(node.id);
+        if(existing&&(existing.match_id||existing.status==="completed")){
+          const expectedRound=Number(node.bracketRound)||1;
+          if(Number(existing.round_number)!==expectedRound){
+            throw new Error("A rodada de "+nodeLabel(node)+" não pode ser alterada depois de um resultado registrado.");
+          }
+        }
+      }
       const usedSlots=new Set(),sourcePorts=new Set();
       for(const edge of board.edges){
         const targetKey=edge.to+":"+edge.slot,sourceKey=edge.from+":"+edge.result;
@@ -800,7 +936,6 @@
   window.ACS6.refreshAfterMatch=refreshAfterMatch;
   $("#boardSaveButton")?.addEventListener("click",saveBoard);
   $("#boardBackButton")?.addEventListener("click",()=>go("tournaments"));
-  $("#boardAddMatchButton")?.addEventListener("click",addMatchNode);
   $("#boardAddGroupButton")?.addEventListener("click",addGroupNode);
   $("#boardClearButton")?.addEventListener("click",()=>{
     const completed=board.nodes.some(n=>{
