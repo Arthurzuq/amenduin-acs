@@ -538,7 +538,12 @@
       const groupName=groupId?(groupNames.get(groupId)||"Fase de grupos"):null;
       const nameA=cloudTeams.find(team=>team.id===node.team_a_id)?.name||"Equipe A";
       const nameB=cloudTeams.find(team=>team.id===node.team_b_id)?.name||"Equipe B";
-      const phaseLabel=groupName?groupName+" · "+stage:"Mata-mata · "+stage;
+      const bracketLabel=({
+        upper:"Upper Bracket",
+        lower:"Lower Bracket",
+        grand_final:"Final"
+      })[node.bracket_side]||"Mata-mata";
+      const phaseLabel=groupName?groupName+" · "+stage:bracketLabel+" · "+stage;
       const groupMatchNumber=groupId?(groupFixtureCounters.set(groupId,(groupFixtureCounters.get(groupId)||0)+1),groupFixtureCounters.get(groupId)):node.match_number;
       return {id:node.id,label:phaseLabel+" · R"+node.round_number+"/J"+groupMatchNumber+" · "+nameA+" × "+nameB};
     });
