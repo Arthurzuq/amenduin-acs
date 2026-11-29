@@ -951,3 +951,8 @@
   .structured-organizer-section-head{align-items:flex-start;flex-direction:column}
   .structured-organizer-section-head>small{text-align:left}
 }
+
+/* Keep organizer rounds strictly horizontal; missing round numbers remain visible. */
+.structured-bracket-lane{overflow-x:auto}
+.structured-bracket-rounds{grid-template-columns:repeat(var(--round-count),minmax(190px,1fr));min-width:calc(var(--round-count)*190px);grid-auto-flow:column}
+.structured-round-empty{margin:0;padding:12px 6px;border:1px dashed rgba(106,133,160,.2);border-radius:4px;color:#71879e;font-size:7px;text-align:center}
