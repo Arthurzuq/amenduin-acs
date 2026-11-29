@@ -544,7 +544,6 @@
         '<div class="acs-day-lanes">' + lanes + '</div></section>';
     }).join("");
 
-    const depthLabels = "";
     host.innerHTML = '<div class="acs-bracket-legend">' +
       '<span class="upper">UPPER BRACKET</span><span class="lower">LOWER BRACKET</span>' +
       '<span class="final">FINAL</span><small>Os caminhos seguem da esquerda para a direita. Cada linha reúne as partidas do mesmo dia.</small></div>' +
@@ -598,13 +597,15 @@
       const d = "M " + a.x + " " + a.y + " C " + (a.x + curve) + " " + a.y +
         ", " + (b.x - curve) + " " + b.y + ", " + b.x + " " + b.y;
       const kind = edge.result === "loser" ? "lower" : "upper";
-      paths.push('<path class="acs-flow-wire ' + kind + '" d="' + d + '" marker-end="url(#acsFlowArrow)"/>');
+      paths.push('<path class="acs-flow-wire ' + kind + '" d="' + d + '" marker-end="url(#acsFlowArrow' + (kind === "lower" ? "Lower" : "Upper") + ')"/>');
       const label = edge.result === "winner" ? "V" : edge.result === "loser" ? "D" : ordinal(edge.result);
       labels.push('<text class="acs-flow-wire-label ' + kind + '" x="' + ((a.x + b.x) / 2) +
         '" y="' + ((a.y + b.y) / 2 - 5) + '">' + escapeHtml(label) + '</text>');
     });
-    svg.innerHTML = '<defs><marker id="acsFlowArrow" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto">' +
-      '<path d="M0,0 L0,6 L7,3 z"/></marker></defs>' + paths.join("") + labels.join("");
+    svg.innerHTML = '<defs>' +
+      '<marker id="acsFlowArrowUpper" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto"><path fill="#79a9d5" d="M0,0 L0,6 L7,3 z"/></marker>' +
+      '<marker id="acsFlowArrowLower" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto"><path fill="#c39466" d="M0,0 L0,6 L7,3 z"/></marker>' +
+      '</defs>' + paths.join("") + labels.join("");
   }
 
   function rerender() {
