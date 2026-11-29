@@ -211,7 +211,17 @@
     const count = selected.length > 1 ? 2 : 1;
     const zone = schedule.timeZone || currentTimeZone();
     const fixedDate = dateTimeLocalValue(schedule.startsAt, zone);
+    const lane = ["upper", "lower", "final"].includes(entry.item.bracketLane)
+      ? entry.item.bracketLane : "auto";
+    const laneEditor = entry.kind === "bracket"
+      ? '<label><span>FAIXA DO CHAVEAMENTO</span><select data-bracket-lane>' +
+        '<option value="auto" ' + (lane === "auto" ? "selected" : "") + '>Automático pelas conexões</option>' +
+        '<option value="upper" ' + (lane === "upper" ? "selected" : "") + '>Upper Bracket</option>' +
+        '<option value="lower" ' + (lane === "lower" ? "selected" : "") + '>Lower Bracket</option>' +
+        '<option value="final" ' + (lane === "final" ? "selected" : "") + '>Final</option>' +
+        '</select></label>' : "";
     return '<form class="acs-schedule-editor" data-schedule-editor data-match-id="' + escapeHtml(entry.id) + '">' +
+      laneEditor +
       '<label><span>COMO DEFINIR O HORÁRIO</span><select data-editor-mode>' +
         '<option value="none" ' + (mode === "none" ? "selected" : "") + '>Ainda não definido</option>' +
         '<option value="fixed" ' + (mode === "fixed" ? "selected" : "") + '>Data e horário fixos</option>' +
@@ -229,20 +239,9 @@
         '<label data-dependency-wrap="2" ' + (count === 2 ? "" : "hidden") + '><span>PARTIDA 2</span><select data-dependency-index="1">' + dependencyOptions(entry, entries, selected[1] || "") + '</select></label>' +
         '<p class="acs-schedule-editor-note">O confronto será liberado somente depois que todas as partidas escolhidas terminarem.</p>' +
       '</div>' +
-      '<div class="acs-schedule-editor-actions"><button class="btn btn-primary btn-small" type="submit" data-save-schedule ' + (saving ? "disabled" : "") + '>Salvar programação</button>' +
+      '<div class="acs-schedule-editor-actions"><button class="btn btn-primary btn-small" type="submit" data-save-schedule ' + (saving ? "disabled" : "") + '>Salvar</button>' +
         '<button class="btn btn-ghost btn-small" type="button" data-cancel-schedule>Cancelar</button></div>' +
     '</form>';
-  }
-
-  function scheduleCell(entry, entries) {
-    const editable = canManageSchedule();
-    const editButton = editable
-      ? '<button type="button" class="acs-schedule-edit" data-edit-schedule="' + escapeHtml(entry.id) + '">' +
-          (entry.item.schedule?.mode && entry.item.schedule.mode !== "none" ? "Editar" : "Definir") + '</button>'
-      : "";
-    const editor = editable && editingMatchId === entry.id ? editorMarkup(entry, entries) : "";
-    return '<td class="acs-schedule-cell"><div class="acs-schedule-display"><span class="acs-public-schedule-value">' +
-      escapeHtml(formatSchedule(entry.item.schedule, entries)) + '</span>' + editButton + '</div>' + editor + '</td>';
   }
 
   function targetDescription(edge, nodes, rowsById, stagesById, allMatchNodes) {
@@ -272,6 +271,12 @@
     const entries = collected.entries;
     const rowsById = collected.rowsById;
     const matchNodes = collected.matchNodes;
+    const nodeByKey = new Map();
+    nodes.forEach((node) => {
+      if (node.id) nodeByKey.set(node.id, node);
+      if (node.bracketId) nodeByKey.set(node.bracketId, node);
+    });
+    const entryByKey = (id) => findEntry(id, entries);
     const stagesById = new Map(stages.map((stage) => [stage.id, stage.name]));
     const teams = new Map();
     registrations.forEach((registration) => {
@@ -282,99 +287,339 @@
     const rowForNode = (node) => rowsById.get(node.bracketId || node.id) ||
       rows.find((row) => row.config?.board_node_id === node.id) || null;
     const incomingFor = (nodeId, slot) => edges.find((edge) => edge.to === nodeId && edge.slot === slot) || null;
-    const outgoingFor = (nodeId, result) => edges.find((edge) => edge.from === nodeId && edge.result === result) || null;
+    const outgoingFor = (nodeId) => edges.filter((edge) => edge.from === nodeId);
 
-    const totalTerminalWinners = matchNodes.filter((node) => !outgoingFor(node.id, "winner")).length;
-    const isFinalMatch = (node) => /final/i.test(String(node.label || "")) ||
-      (totalTerminalWinners === 1 && !outgoingFor(node.id, "winner"));
-    const outcome = (node, result, row) => {
-      const edge = outgoingFor(node.id, result);
-      if (edge) return "Avança para " + targetDescription(edge, nodes, rowsById, stagesById, matchNodes);
-      if (result === "loser") return "Eliminado do campeonato";
-      return isFinalMatch(node) ? "Conquista o campeonato" : "Próxima partida ainda não conectada";
-    };
-    const slotName = (node, row, slot) => {
-      const teamId = slot === "A" ? row?.team_a_id : row?.team_b_id;
-      if (teamId) return teamFromId(teamId);
-      const edge = incomingFor(node.id, slot);
-      if (edge) return "Aguardando " + sourceDescription(edge, nodes, rowsById, matchNodes).toLowerCase();
-      const savedTeamId = node.slots?.[slot];
-      return savedTeamId ? teamFromId(savedTeamId) : "A definir";
-    };
-    const statusFor = (row, teamA, teamB) => row?.status ? statusText(row.status) :
-      (teamA !== "A definir" && teamB !== "A definir" ? "Pronta" : "Aguardando equipes");
-    const entryFor = (id) => entries.find((entry) => entry.id === id || entry.keys.includes(id));
+    function matchDepth(nodeId, visiting = new Set()) {
+      const node = nodeByKey.get(nodeId);
+      if (!node || node.type === "group") return -1;
+      if (depthCache.has(node.id)) return depthCache.get(node.id);
+      if (visiting.has(node.id)) return 0;
+      const nextVisiting = new Set(visiting);
+      nextVisiting.add(node.id);
+      const predecessors = edges.filter((edge) => edge.to === node.id)
+        .map((edge) => nodeByKey.get(edge.from))
+        .filter((source) => source && source.type !== "group");
+      const depth = predecessors.length
+        ? Math.max(...predecessors.map((source) => matchDepth(source.id, nextVisiting) + 1))
+        : 0;
+      depthCache.set(node.id, depth);
+      return depth;
+    }
+    const depthCache = new Map();
+    const depths = new Map(matchNodes.map((node) => [node.id, matchDepth(node.id)]));
+    const maxDepth = Math.max(0, ...depths.values());
 
-    const htmlRows = [];
-    nodes.filter((node) => node.type === "group").forEach((group) => {
-      const fixtures = (group.fixtures || []).slice()
-        .sort((a, b) => Number(a.round || 1) - Number(b.round || 1));
-      const groupName = group.name || "Grupo";
-      const groupEdges = edges.filter((edge) => edge.from === group.id && /^place_[1-8]$/.test(edge.result || ""))
-        .sort((a, b) => Number(a.result.slice(6)) - Number(b.result.slice(6)));
-      const advancement = groupEdges.length
-        ? groupEdges.map((edge) => ordinal(edge.result) + " → " +
-          targetDescription(edge, nodes, rowsById, stagesById, matchNodes)).join(" · ")
-        : "O avanço para a próxima fase ainda não foi conectado.";
-      htmlRows.push('<tr class="acs-public-table-section"><th colspan="7">' +
-        escapeHtml("Fase de grupos · " + groupName) +
-        '<small>Avanço por classificação: ' + escapeHtml(advancement) + '</small></th></tr>');
-
-      fixtures.forEach((fixture, index) => {
-        const fixtureId = fixture.bracketId || fixture.id;
-        const entry = entryFor(fixtureId);
-        const row = rowsById.get(fixtureId) || rows.find((item) => item.id === fixtureId) || null;
-        const teamAId = row?.team_a_id || fixture.teamA;
-        const teamBId = row?.team_b_id || fixture.teamB;
-        const teamA = teamFromId(teamAId) || "A definir";
-        const teamB = teamFromId(teamBId) || "A definir";
-        htmlRows.push('<tr>' +
-          '<td>Grupo ' + escapeHtml(groupName.replace(/^Grupo\s*/i, "")) + ' · R' + Number(fixture.round || 1) + '</td>' +
-          '<td>Jogo ' + String(index + 1).padStart(2, "0") + '</td>' +
-          (entry ? scheduleCell(entry, entries) : '<td>A definir</td>') +
-          '<td><b>' + escapeHtml(teamA) + '</b><span class="acs-public-vs"> × </span><b>' + escapeHtml(teamB) + '</b></td>' +
-          '<td><span class="acs-public-outcome">Resultado contabilizado na classificação</span></td>' +
-          '<td><span class="acs-public-outcome muted">Segue no grupo e disputa os jogos restantes</span></td>' +
-          '<td><span class="acs-public-status ' + (row?.status === "completed" ? "done" : "") + '">' +
-            escapeHtml(statusFor(row, teamA, teamB)) + '</span></td>' +
-        '</tr>');
-      });
-      if (!fixtures.length) htmlRows.push('<tr><td colspan="7" class="acs-public-table-empty">Ainda não há confrontos neste grupo.</td></tr>');
+    const laneById = new Map();
+    const sortedNodes = matchNodes.slice().sort((a, b) =>
+      (depths.get(a.id) || 0) - (depths.get(b.id) || 0));
+    sortedNodes.forEach((node) => {
+      const manual = node.bracketLane;
+      if (["upper", "lower", "final"].includes(manual)) {
+        laneById.set(node.id, manual);
+        return;
+      }
+      const incoming = edges.filter((edge) => edge.to === node.id);
+      const hasLoser = incoming.some((edge) => edge.result === "loser");
+      if (hasLoser) {
+        laneById.set(node.id, "lower");
+        return;
+      }
+      const feederLanes = incoming
+        .map((edge) => nodeByKey.get(edge.from))
+        .filter((source) => source && source.type !== "group")
+        .map((source) => laneById.get(source.id) || "upper");
+      const distinctLanes = [...new Set(feederLanes)];
+      if (distinctLanes.includes("upper") && distinctLanes.includes("lower")) {
+        laneById.set(node.id, "final");
+      } else if (distinctLanes.includes("lower") || /lower/i.test(String(node.label || ""))) {
+        laneById.set(node.id, "lower");
+      } else if (/grand\s*final|grande final/i.test(String(node.label || ""))) {
+        laneById.set(node.id, "final");
+      } else {
+        laneById.set(node.id, "upper");
+      }
     });
 
-    matchNodes.map((node) => ({ node, row: rowForNode(node), entry: entryFor(node.id) }))
-      .sort((a, b) => Number(a.row?.round_number || 1) - Number(b.row?.round_number || 1) ||
-        Number(a.row?.match_number || 0) - Number(b.row?.match_number || 0))
-      .forEach(({ node, row, entry }) => {
-        const stageName = row?.bracket_side === "main" ? "Mata-mata" :
-          (stagesById.get(row?.stage_id) || "Mata-mata");
-        const teamA = slotName(node, row, "A") || "A definir";
-        const teamB = slotName(node, row, "B") || "A definir";
-        const winner = row?.winner_team_id ? teamFromId(row.winner_team_id) : null;
-        htmlRows.push('<tr>' +
-          '<td>' + escapeHtml(stageName) + ' · R' + Number(row?.round_number || 1) + '</td>' +
-          '<td>' + escapeHtml(nodeTitle(node, row, matchNodes)) + '</td>' +
-          (entry ? scheduleCell(entry, entries) : '<td>A definir</td>') +
-          '<td><b class="' + (winner && row?.winner_team_id === row?.team_a_id ? "acs-public-winner" : "") + '">' +
-            escapeHtml(teamA) + '</b><span class="acs-public-vs"> × </span><b class="' +
-            (winner && row?.winner_team_id === row?.team_b_id ? "acs-public-winner" : "") + '">' +
-            escapeHtml(teamB) + '</b>' +
-            (winner ? '<small class="acs-public-result-note">Vencedor: ' + escapeHtml(winner) + '</small>' : '') + '</td>' +
-          '<td><span class="acs-public-outcome win">' + escapeHtml(outcome(node, "winner", row)) + '</span></td>' +
-          '<td><span class="acs-public-outcome lose">' + escapeHtml(outcome(node, "loser", row)) + '</span></td>' +
-          '<td><span class="acs-public-status ' + (row?.status === "completed" ? "done" :
-            row?.status === "live" ? "live" : "") + '">' +
-            escapeHtml(statusFor(row, teamA, teamB)) + '</span></td>' +
-        '</tr>');
-      });
+    function dayKeyFromInstant(instant, zone) {
+      const date = new Date(instant);
+      if (Number.isNaN(date.getTime())) return null;
+      try {
+        const parts = Object.fromEntries(new Intl.DateTimeFormat("en-CA", {
+          timeZone: zone || "America/Sao_Paulo",
+          year: "numeric", month: "2-digit", day: "2-digit"
+        }).formatToParts(date).map((part) => [part.type, part.value]));
+        return parts.year + "-" + parts.month + "-" + parts.day;
+      } catch {
+        return null;
+      }
+    }
 
-    host.innerHTML = htmlRows.length
-      ? '<div class="acs-public-table-scroll"><table class="acs-public-schedule-table"><thead><tr>' +
-        '<th>Fase / rodada</th><th>Partida</th><th>Data / horário previsto</th><th>Confronto</th>' +
-        '<th>Se vencer</th><th>Se perder</th><th>Status</th>' +
-        '</tr></thead><tbody>' + htmlRows.join("") + '</tbody></table></div>' +
-        '<p class="acs-public-table-footnote">Quando a programação depender de duas partidas, o confronto só será liberado depois que ambas forem concluídas. A definição do horário não altera o chaveamento.</p>'
-      : '<div class="market-empty">A organização ainda não adicionou jogos ao quadro.</div>';
+    const dayCache = new Map();
+    function resolvedDay(entryId, visiting = new Set()) {
+      const entry = entryByKey(entryId);
+      if (!entry) return null;
+      if (dayCache.has(entry.id)) return dayCache.get(entry.id);
+      if (visiting.has(entry.id)) return null;
+      const nextVisiting = new Set(visiting);
+      nextVisiting.add(entry.id);
+      const schedule = entry.item.schedule || {};
+      let result = null;
+      if (schedule.mode === "fixed" && schedule.startsAt) {
+        result = dayKeyFromInstant(schedule.startsAt, schedule.timeZone || "America/Sao_Paulo");
+      } else if (schedule.mode === "after") {
+        const dependencies = rawDependencies(schedule);
+        if (dependencies.length) {
+          const days = dependencies.map((id) => resolvedDay(id, nextVisiting));
+          if (days.every(Boolean)) result = days.sort().at(-1) || null;
+        }
+      }
+      dayCache.set(entry.id, result);
+      return result;
+    }
+
+    function formatDayLabel(dayKey) {
+      if (!dayKey) return "DATA A DEFINIR";
+      const date = new Date(dayKey + "T12:00:00.000Z");
+      const weekday = new Intl.DateTimeFormat("pt-BR", {
+        weekday: "long", timeZone: "UTC"
+      }).format(date);
+      const dateText = new Intl.DateTimeFormat("pt-BR", {
+        day: "2-digit", month: "long", year: "numeric", timeZone: "UTC"
+      }).format(date);
+      return weekday.toUpperCase() + " · " + dateText.toUpperCase();
+    }
+
+    function timeLabel(schedule) {
+      if (schedule?.mode === "fixed" && schedule.startsAt) {
+        const date = new Date(schedule.startsAt);
+        if (Number.isNaN(date.getTime())) return "HORÁRIO INVÁLIDO";
+        try {
+          return date.toLocaleTimeString("pt-BR", {
+            hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+            timeZone: schedule.timeZone || "America/Sao_Paulo",
+            timeZoneName: "short"
+          });
+        } catch {
+          return date.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+        }
+      }
+      if (schedule?.mode === "after") return "APÓS OUTRA PARTIDA";
+      return "HORÁRIO A DEFINIR";
+    }
+
+    function slotText(node, row, slot) {
+      const teamId = slot === "A" ? row?.team_a_id : row?.team_b_id;
+      if (teamId) return teamFromId(teamId) || "Equipe classificada";
+      const edge = incomingFor(node.id, slot);
+      if (edge) {
+        const source = nodeByKey.get(edge.from);
+        if (source?.type === "group") return ordinal(edge.result) + " do " + (source.name || "grupo");
+        const sourceRow = source ? rowForNode(source) : null;
+        const sourceName = source ? nodeTitle(source, sourceRow, matchNodes) : "partida anterior";
+        return (edge.result === "loser" ? "Perdedor de " : "Vencedor de ") + sourceName;
+      }
+      const savedTeamId = node.slots?.[slot];
+      return savedTeamId ? (teamFromId(savedTeamId) || "Equipe definida") : "A definir";
+    }
+
+    function groupCardMarkup(group) {
+      const outgoing = edges.filter((edge) => edge.from === group.id && /^place_[1-8]$/.test(edge.result || ""))
+        .sort((a, b) => Number(a.result.slice(6)) - Number(b.result.slice(6)));
+      const teamsHtml = (group.teamIds || []).map((id) => {
+        const team = teams.get(id);
+        const name = team?.name || "Equipe inscrita";
+        return '<span class="acs-group-team-chip">' + escapeHtml(name) + '</span>';
+      }).join("");
+      const fixtures = (group.fixtures || []).slice()
+        .sort((a, b) => Number(a.round || 1) - Number(b.round || 1));
+      const fixturesHtml = fixtures.map((fixture, index) => {
+        const entry = entryByKey(fixture.bracketId || fixture.id);
+        const row = rowsById.get(fixture.bracketId || fixture.id) || null;
+        const teamA = teamFromId(row?.team_a_id || fixture.teamA) || "A definir";
+        const teamB = teamFromId(row?.team_b_id || fixture.teamB) || "A definir";
+        return '<div class="acs-group-fixture-card">' +
+          '<div><small>R' + Number(fixture.round || 1) + ' · J' + (index + 1) + '</small>' +
+          '<b>' + escapeHtml(teamA) + ' <i>×</i> ' + escapeHtml(teamB) + '</b></div>' +
+          (entry ? scheduleControlMarkup(entry, entries, true) : "") +
+          '</div>';
+      }).join("");
+      const qualifyHtml = outgoing.length
+        ? '<div class="acs-group-qualifiers"><small>CLASSIFICAÇÃO →</small>' +
+          outgoing.map((edge) =>
+            '<span data-group-output="' + escapeHtml(group.id + ":" + edge.result) + '">' +
+            escapeHtml(ordinal(edge.result)) + '</span>'
+          ).join("") + '</div>'
+        : '<small class="acs-group-no-qualifiers">Classificação ainda não conectada ao mata-mata.</small>';
+      return '<article class="acs-group-card" data-group-card="' + escapeHtml(group.id) + '">' +
+        '<div class="acs-group-card-head"><div><small>FASE DE GRUPOS</small><h4>' +
+        escapeHtml(group.name || "Grupo") + '</h4></div><span>' + (group.teamIds || []).length + ' TIMES</span></div>' +
+        '<p class="acs-group-format">Todos contra todos · a classificação define os confrontos seguintes</p>' +
+        '<div class="acs-group-team-list">' + (teamsHtml || '<small>Equipes ainda não distribuídas.</small>') + '</div>' +
+        '<details class="acs-group-fixtures"><summary>Ver jogos da fase de grupos (' + fixtures.length + ')</summary>' +
+        '<div class="acs-group-fixture-list">' + (fixturesHtml || '<small>Sem jogos cadastrados.</small>') + '</div></details>' +
+        qualifyHtml + '</article>';
+    }
+
+    function scheduleControlMarkup(entry, allEntries, compact = false) {
+      const editable = canManageSchedule();
+      const editButton = editable
+        ? '<button type="button" class="acs-schedule-edit" data-edit-schedule="' + escapeHtml(entry.id) + '">' +
+          (entry.item.schedule?.mode && entry.item.schedule.mode !== "none" || entry.item.bracketLane
+            ? "Editar" : "Definir") + '</button>'
+        : "";
+      const editor = editable && editingMatchId === entry.id ? editorMarkup(entry, allEntries) : "";
+      return '<div class="acs-schedule-control' + (compact ? " compact" : "") + '">' +
+        '<div class="acs-schedule-display"><span>' + escapeHtml(formatSchedule(entry.item.schedule, allEntries)) +
+        '</span>' + editButton + '</div>' + editor + '</div>';
+    }
+
+    function matchCardMarkup(node, row, entry) {
+      const lane = laneById.get(node.id) || "upper";
+      const laneLabel = lane === "upper" ? "UPPER BRACKET" : lane === "lower" ? "LOWER BRACKET" : "FINAL";
+      const roundLabel = row?.round_number ? "RODADA " + row.round_number : "MATA-MATA";
+      const time = timeLabel(node.schedule);
+      const teamA = slotText(node, row, "A");
+      const teamB = slotText(node, row, "B");
+      const winner = row?.winner_team_id ? teamFromId(row.winner_team_id) : null;
+      const status = row?.status === "completed" ? "CONCLUÍDA" :
+        row?.status === "live" ? "EM ANDAMENTO" :
+        row?.status === "ready" ? "PRONTA" : "AGUARDANDO";
+      const routes = outgoingFor(node.id)
+        .filter((edge) => edge.result === "winner" || edge.result === "loser")
+        .map((edge) =>
+          '<span class="acs-route-chip ' + (edge.result === "winner" ? "win" : "lose") +
+          '" data-match-output="' + escapeHtml(node.id + ":" + edge.result) + '">' +
+          (edge.result === "winner" ? "VENCE →" : "PERDE ↓") + '</span>'
+        ).join("");
+      const depth = (depths.get(node.id) || 0) + 1;
+      return '<article class="acs-match-card lane-' + lane + '" data-match-card="' + escapeHtml(node.id) +
+        '" style="grid-column:' + depth + '">' +
+        '<header class="acs-match-card-head"><div><span>' + laneLabel + '</span><small>' + roundLabel + '</small></div>' +
+        '<b>' + escapeHtml(time) + '</b></header>' +
+        '<div class="acs-match-name">' + escapeHtml(nodeTitle(node, row, matchNodes)) + '</div>' +
+        '<div class="acs-match-team ' + (winner && winner === teamA ? "winner" : "") +
+        '" data-match-input="' + escapeHtml(node.id + ":A") + '"><span class="acs-match-input-dot"></span>' +
+        '<span class="acs-match-slot">A</span><b>' + escapeHtml(teamA) + '</b></div>' +
+        '<div class="acs-match-team ' + (winner && winner === teamB ? "winner" : "") +
+        '" data-match-input="' + escapeHtml(node.id + ":B") + '"><span class="acs-match-input-dot"></span>' +
+        '<span class="acs-match-slot">B</span><b>' + escapeHtml(teamB) + '</b></div>' +
+        (winner ? '<div class="acs-match-winner">Vencedor: ' + escapeHtml(winner) + '</div>' : "") +
+        '<div class="acs-match-card-bottom"><span class="acs-match-status">' + status + '</span>' +
+        scheduleControlMarkup(entry, entries) + '</div>' +
+        (routes ? '<div class="acs-match-routes">' + routes + '</div>' : "") +
+        '</article>';
+    }
+
+    const groupNodes = nodes.filter((node) => node.type === "group");
+    const groupsMarkup = groupNodes.length
+      ? '<aside class="acs-bracket-groups"><div class="acs-bracket-section-title"><span>01</span><div><b>FASE DE GRUPOS</b><small>Todos contra todos</small></div></div>' +
+        groupNodes.map(groupCardMarkup).join("") + '</aside>'
+      : "";
+
+    const matchesByDay = new Map();
+    const matchViews = matchNodes.map((node) => {
+      const entry = entryByKey(node.id);
+      return { node, row: rowForNode(node), entry, depth: depths.get(node.id) || 0,
+        lane: laneById.get(node.id) || "upper", day: entry ? resolvedDay(entry.id) : null };
+    });
+    matchViews.forEach((view) => {
+      const key = view.day || "unscheduled";
+      if (!matchesByDay.has(key)) matchesByDay.set(key, []);
+      matchesByDay.get(key).push(view);
+    });
+
+    const dayKeys = [...matchesByDay.keys()].sort((a, b) => {
+      if (a === "unscheduled") return 1;
+      if (b === "unscheduled") return -1;
+      return a.localeCompare(b);
+    });
+    const laneOrder = ["upper", "lower", "final"];
+    const dayRows = dayKeys.map((dayKey, dayIndex) => {
+      const dayMatches = matchesByDay.get(dayKey) || [];
+      const lanes = laneOrder.map((lane) => {
+        const laneMatches = dayMatches.filter((view) => view.lane === lane)
+          .sort((a, b) => a.depth - b.depth || a.node.id.localeCompare(b.node.id));
+        if (!laneMatches.length) return "";
+        const laneLabel = lane === "upper" ? "UPPER BRACKET" :
+          lane === "lower" ? "LOWER BRACKET" : "GRANDE FINAL";
+        const cards = laneMatches.map((view) =>
+          matchCardMarkup(view.node, view.row, view.entry)
+        ).join("");
+        return '<section class="acs-day-lane lane-' + lane + '">' +
+          '<div class="acs-day-lane-label">' + laneLabel + '</div>' +
+          '<div class="acs-day-lane-grid" style="--depth-count:' + (maxDepth + 1) + '">' + cards + '</div>' +
+          '</section>';
+      }).join("");
+      return '<section class="acs-day-band" data-day-row="' + dayIndex + '">' +
+        '<div class="acs-day-label"><span>DIA</span><b>' + escapeHtml(formatDayLabel(dayKey === "unscheduled" ? null : dayKey)) +
+          '</b>' + (dayKey === "unscheduled" ? '<small>Partidas sem data definida</small>' : "") + '</div>' +
+        '<div class="acs-day-lanes">' + lanes + '</div></section>';
+    }).join("");
+
+    const depthLabels = Array.from({ length: maxDepth + 1 }, (_, index) =>
+      '<span class="acs-depth-label">ETAPA ' + (index + 1) + '</span>'
+    ).join("");
+    host.innerHTML = '<div class="acs-bracket-legend">' +
+      '<span class="upper">UPPER BRACKET</span><span class="lower">LOWER BRACKET</span>' +
+      '<span class="final">FINAL</span><small>Os caminhos seguem da esquerda para a direita. Cada linha reúne as partidas do mesmo dia.</small></div>' +
+      '<div class="acs-bracket-scroll"><div class="acs-bracket-canvas">' +
+      '<svg class="acs-bracket-wires" aria-hidden="true"></svg>' +
+      groupsMarkup +
+      '<main class="acs-bracket-timeline">' +
+        (depthLabels ? '<div class="acs-bracket-depth-head"><span>DATA</span>' +
+          '<div>' + depthLabels + '</div></div>' : "") +
+        (dayRows || '<div class="acs-bracket-empty">Ainda não há partidas no chaveamento.</div>') +
+      '</main></div></div>' +
+      '<p class="acs-public-table-footnote">Os jogos de um mesmo dia ficam agrupados na mesma linha; horários diferentes não criam novas linhas. As setas mostram o avanço de vencedores e a queda de perdedores entre as chaves.</p>';
+
+    requestAnimationFrame(drawBracketWires);
+  }
+
+  function drawBracketWires() {
+    const canvas = host.querySelector(".acs-bracket-canvas");
+    const svg = canvas?.querySelector(".acs-bracket-wires");
+    if (!canvas || !svg) return;
+    const width = Math.max(canvas.scrollWidth, canvas.clientWidth);
+    const height = Math.max(canvas.scrollHeight, canvas.clientHeight);
+    svg.setAttribute("width", width);
+    svg.setAttribute("height", height);
+    svg.setAttribute("viewBox", "0 0 " + width + " " + height);
+    const base = canvas.getBoundingClientRect();
+    const selector = (attribute, value) =>
+      [...canvas.querySelectorAll("[" + attribute + "]")].find((el) => el.getAttribute(attribute) === value);
+    const center = (element, side) => {
+      if (!element) return null;
+      const rect = element.getBoundingClientRect();
+      return {
+        x: (side === "left" ? rect.left : rect.right) - base.left,
+        y: rect.top + rect.height / 2 - base.top
+      };
+    };
+    const paths = [];
+    const labels = [];
+    const edges = tableData?.board?.edges || [];
+    edges.forEach((edge) => {
+      const sourceNode = (tableData.board.nodes || []).find((node) => node.id === edge.from || node.bracketId === edge.from);
+      const targetNode = (tableData.board.nodes || []).find((node) => node.id === edge.to || node.bracketId === edge.to);
+      if (!sourceNode || !targetNode || targetNode.type === "group") return;
+      const target = selector("data-match-input", targetNode.id + ":" + edge.slot);
+      const source = sourceNode.type === "group"
+        ? selector("data-group-output", sourceNode.id + ":" + edge.result)
+        : selector("data-match-output", sourceNode.id + ":" + edge.result);
+      const a = center(source, "right");
+      const b = center(target, "left");
+      if (!a || !b) return;
+      const curve = Math.max(34, Math.min(120, (b.x - a.x) * .45));
+      const d = "M " + a.x + " " + a.y + " C " + (a.x + curve) + " " + a.y +
+        ", " + (b.x - curve) + " " + b.y + ", " + b.x + " " + b.y;
+      const kind = edge.result === "loser" ? "lower" : "upper";
+      paths.push('<path class="acs-flow-wire ' + kind + '" d="' + d + '" marker-end="url(#acsFlowArrow)"/>');
+      const label = edge.result === "winner" ? "V" : edge.result === "loser" ? "D" : ordinal(edge.result);
+      labels.push('<text class="acs-flow-wire-label ' + kind + '" x="' + ((a.x + b.x) / 2) +
+        '" y="' + ((a.y + b.y) / 2 - 5) + '">' + escapeHtml(label) + '</text>');
+    });
+    svg.innerHTML = '<defs><marker id="acsFlowArrow" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto">' +
+      '<path d="M0,0 L0,6 L7,3 z"/></marker></defs>' + paths.join("") + labels.join("");
   }
 
   function rerender() {
@@ -462,6 +707,11 @@
       }
 
       target.item.schedule = schedule;
+      if (target.kind === "bracket") {
+        const lane = form.querySelector("[data-bracket-lane]")?.value || "auto";
+        if (["upper", "lower", "final"].includes(lane)) target.item.bracketLane = lane;
+        else delete target.item.bracketLane;
+      }
       const { error: saveError } = await supabaseClient
         .from("tournament_board_documents")
         .upsert({
@@ -561,6 +811,8 @@
     saveScheduleForm(form);
   });
 
+  window.addEventListener("resize", () => window.requestAnimationFrame(drawBracketWires));
+  host.addEventListener("scroll", () => window.requestAnimationFrame(drawBracketWires), true);
   $("#refreshTournamentPublicSchedule")?.addEventListener("click", refresh);
   $("#refreshTournaments")?.addEventListener("click", () => window.setTimeout(refresh, 350));
   window.addEventListener("acs:tournament-board-updated", refresh);
