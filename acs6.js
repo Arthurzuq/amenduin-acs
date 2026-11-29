@@ -289,8 +289,19 @@
     const currentEdge=incomingFor(node.id,slot);
     const selected=currentEdge?sourceToken(currentEdge):(node.slots?.[slot]?"team:"+node.slots[slot]:"");
     const options=['<option value="">Escolha uma origem...</option>'];
+    const lockedByGroup=new Set(board.nodes.filter(item=>item.type==="group"&&groupHasResults(item))
+      .flatMap(group=>group.teamIds||[]));
+    const usedInOtherSlot=new Set();
+    board.nodes.filter(item=>item.type!=="group").forEach(other=>{
+      ["A","B"].forEach(otherSlot=>{
+        if(other.id===node.id&&otherSlot===slot)return;
+        if(!incomingFor(other.id,otherSlot)&&other.slots?.[otherSlot])usedInOtherSlot.add(other.slots[otherSlot]);
+      });
+    });
     approvedTeams.forEach(team=>{
-      options.push('<option value="team:'+esc(team.id)+'" '+(selected==="team:"+team.id?"selected":"")+'>'+esc(team.name)+' · equipe direta</option>');
+      const value="team:"+team.id;
+      if((lockedByGroup.has(team.id)||usedInOtherSlot.has(team.id))&&selected!==value)return;
+      options.push('<option value="'+esc(value)+'" '+(selected===value?"selected":"")+'>'+esc(team.name)+' · equipe direta</option>');
     });
     board.nodes.filter(item=>item.type==="group").forEach(group=>{
       const count=Math.max(2,Math.min(8,(group.teamIds||[]).length||2));
