@@ -556,9 +556,7 @@
         '<div class="acs-day-lanes">' + lanes + '</div></section>';
     }).join("");
 
-    const depthLabels = Array.from({ length: maxDepth + 1 }, (_, index) =>
-      '<span class="acs-depth-label">ETAPA ' + (index + 1) + '</span>'
-    ).join("");
+    const depthLabels = "";
     host.innerHTML = '<div class="acs-bracket-legend">' +
       '<span class="upper">UPPER BRACKET</span><span class="lower">LOWER BRACKET</span>' +
       '<span class="final">FINAL</span><small>Os caminhos seguem da esquerda para a direita. Cada linha reúne as partidas do mesmo dia.</small></div>' +
@@ -566,8 +564,7 @@
       '<svg class="acs-bracket-wires" aria-hidden="true"></svg>' +
       groupsMarkup +
       '<main class="acs-bracket-timeline">' +
-        (depthLabels ? '<div class="acs-bracket-depth-head"><span>DATA</span>' +
-          '<div>' + depthLabels + '</div></div>' : "") +
+        '<div class="acs-bracket-timeline-head"><b>CAMINHO DO CHAVEAMENTO</b><small>Da esquerda para a direita · final no extremo direito</small></div>' +
         (dayRows || '<div class="acs-bracket-empty">Ainda não há partidas no chaveamento.</div>') +
       '</main></div></div>' +
       '<p class="acs-public-table-footnote">Os jogos de um mesmo dia ficam agrupados na mesma linha; horários diferentes não criam novas linhas. As setas mostram o avanço de vencedores e a queda de perdedores entre as chaves.</p>';
