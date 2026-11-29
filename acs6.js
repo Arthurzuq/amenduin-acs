@@ -735,7 +735,7 @@
     if(existingRes.error)throw existingRes.error;
     if(groupRes.error)throw groupRes.error;
     const existingStageRows=existingRes.data||[];
-    const existingRows=existingStageRows.filter(row=>row.bracket_side==="main");
+    const existingRows=existingStageRows.filter(row=>row.bracket_side!=="groups");
     const existingGroupRows=existingStageRows.filter(row=>row.bracket_side==="groups");
     const existingGroups=groupRes.data||[];
     bracketRows=existingStageRows;
@@ -777,10 +777,13 @@
       const teamB=incomingB?sourceTeam(incomingB):(node.slots?.B||null);
       const round=Number(node.bracketRound);
       if(!Number.isInteger(round)||round<1)throw new Error("Defina a rodada de "+nodeLabel(node)+".");
-      const sameRound=configuredGames.filter(item=>Number(item.bracketRound)===round);
+      const bracketSide=node.bracketLane==="final"?"grand_final":node.bracketLane;
+      const sameRound=configuredGames.filter(item=>
+        item.bracketLane===node.bracketLane&&Number(item.bracketRound)===round
+      );
       const matchNumber=sameRound.indexOf(node)+1;
       rows.push({
-        id:node.bracketId,tournament_id:tid,stage_id:boardStageId,bracket_side:"main",
+        id:node.bracketId,tournament_id:tid,stage_id:boardStageId,bracket_side:bracketSide,
         round_number:Math.max(1,round),match_number:matchNumber,team_a_id:teamA,team_b_id:teamB,
         team_a_source_node_id:incomingA&&["winner","loser"].includes(incomingA.result)?nodeById(incomingA.from)?.bracketId||incomingA.from:null,
         team_a_source_result:incomingA&&["winner","loser"].includes(incomingA.result)?incomingA.result:null,
