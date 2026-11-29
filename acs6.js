@@ -417,12 +417,10 @@
         '<button type="button" class="btn btn-ghost btn-small" data-add-match-lane="'+lane+'" data-round="'+round+'">＋ Partida</button></header>'+
         '<div class="structured-round-match-list">'+matches.map(structuredMatchCard).join("")+'</div></section>';
     }).join("");
-    const unrounded=laneNodes.filter(node=>!Number.isInteger(Number(node.bracketRound))||Number(node.bracketRound)<1);
     return '<section class="structured-bracket-lane lane-'+lane+'"><header><div><small>CHAVE ELIMINATÓRIA</small><b>'+label+'</b></div>'+
       '<button type="button" class="btn btn-ghost btn-small" data-add-round-lane="'+lane+'">＋ '+(rounds.length?"Próxima rodada":"Criar rodada 1")+'</button></header>'+
       '<div class="structured-bracket-rounds">'+roundMarkup+'</div>'+
-      (unrounded.length?'<div class="structured-lane-unrounded">'+unrounded.map(structuredMatchCard).join("")+'</div>':"")+
-      (!laneNodes.length?'<p class="structured-lane-empty">Nenhuma partida nesta chave.</p>':"")+
+      (!rounds.length?'<p class="structured-lane-empty">'+(laneNodes.length?"Partidas desta faixa aguardando definição da rodada.":"Nenhuma partida nesta chave.")+'</p>':"")+
       '</section>';
   }
   function organizerUnassignedMarkup(){
