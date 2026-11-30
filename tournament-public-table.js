@@ -20,7 +20,7 @@
     }
     return "Partida "+Number(node.match_number||1);
   }
-  function scheduleLabel(node,byId) {
+  function scheduleLabel(node,byId,groups) {
     const schedule=node.config?.schedule||{mode:"none"};
     if(schedule.mode==="fixed"&&schedule.starts_at) {
       try {
@@ -33,7 +33,7 @@
     }
     if(schedule.mode==="after"&&schedule.after_match_id) {
       const previous=byId.get(schedule.after_match_id);
-      return "Logo após "+(previous?matchLabel(previous,new Map()):"outra partida");
+      return "Logo após "+(previous?matchLabel(previous,groups):"outra partida");
     }
     return "A definir";
   }
@@ -57,23 +57,23 @@
       rows.map(row=>'<div><strong>'+Number(row.rank||0)+'</strong><span>'+esc(teamNames.get(row.team_id)||"Equipe")+'</span><span>'+Number(row.played||0)+'</span><span>'+Number(row.wins||0)+'</span><span>'+Number(row.losses||0)+'</span><b>'+Number(row.points||0)+'</b></div>').join("")+
       '</div>';
   }
-  function renderGroupSection(group,nodes,standings,teamNames,byId) {
+  function renderGroupSection(group,nodes,standings,teamNames,byId,groups) {
     const fixtures=nodes.filter(node=>node.bracket_side==="groups"&&node.group_id===group.id)
       .sort((a,b)=>Number(a.round_number)-Number(b.round_number)||Number(a.match_number)-Number(b.match_number));
     return '<tbody class="acs-public-table-section"><tr><th colspan="7">'+esc(group.name)+
       '<small>'+fixtures.filter(node=>node.status==="completed").length+'/'+fixtures.length+' confrontos concluídos · Fase de grupos</small></th></tr>'+
       '<tr><td colspan="7">'+standingsHtml(group,standings,teamNames)+'</td></tr></tbody>'+
-      '<tbody>'+fixtures.map(node=>publicMatchRow(node,teamNames,byId,group)).join("")+'</tbody>';
+      '<tbody>'+fixtures.map(node=>publicMatchRow(node,teamNames,byId,group,groups)).join("")+'</tbody>';
   }
-  function publicMatchRow(node,teamNames,byId,group) {
+  function publicMatchRow(node,teamNames,byId,group,groups) {
     const nameA=teamNames.get(node.team_a_id)||"A definir";
     const nameB=teamNames.get(node.team_b_id)||"A definir";
     const winner=node.winner_team_id?teamNames.get(node.winner_team_id):null;
     const winnerPath=routeLabel(node.next_winner_node_id,byId)+(node.next_winner_slot?" · Vaga "+node.next_winner_slot:"");
     const loserPath=routeLabel(node.next_loser_node_id,byId)+(node.next_loser_slot?" · Vaga "+node.next_loser_slot:"");
     return '<tr><td>'+esc(group?group.name:phaseLabel(node,new Map()))+'</td>'+
-      '<td>'+esc(matchLabel(node,new Map()))+'</td>'+
-      '<td><span class="acs-public-schedule-value">'+esc(scheduleLabel(node,byId))+'</span></td>'+
+      '<td>'+esc(matchLabel(node,groups))+'</td>'+
+      '<td><span class="acs-public-schedule-value">'+esc(scheduleLabel(node,byId,groups))+'</span></td>'+
       '<td><div class="acs-public-confrontation"><b>'+esc(nameA)+'</b><i>×</i><b>'+esc(nameB)+'</b></div>'+
         (winner?'<small class="acs-public-result-note">Vencedor: '+esc(winner)+'</small>':"")+'</td>'+
       '<td><span class="acs-public-outcome win">'+esc(winnerPath)+'</span></td>'+
@@ -116,7 +116,7 @@
       }
       panel.hidden=false;
       $("#tournamentBracket")?.classList.add("acs-public-table-replaced");
-      const sections=groups.map(group=>renderGroupSection(group,groupNodes,standings,teamNames,byId));
+      const sections=groups.map(group=>renderGroupSection(group,groupNodes,standings,teamNames,byId,groupMap));
       const bracketGroups=new Map();
       playoffNodes.forEach(node=>{
         const key=node.bracket_side+":"+node.round_number;
@@ -133,7 +133,7 @@
         const label=phaseLabel(first,groupMap);
         return '<tbody class="acs-public-table-section"><tr><th colspan="7">'+esc(label)+
           '<small>'+rows.length+' partida(s)</small></th></tr></tbody>'+
-          '<tbody>'+rows.sort((a,b)=>Number(a.match_number)-Number(b.match_number)).map(node=>publicMatchRow(node,teamNames,byId,null)).join("")+'</tbody>';
+          '<tbody>'+rows.sort((a,b)=>Number(a.match_number)-Number(b.match_number)).map(node=>publicMatchRow(node,teamNames,byId,null,groupMap)).join("")+'</tbody>';
       }).join("");
       host.innerHTML='<div class="acs-public-table-scroll"><table class="acs-public-schedule-table"><thead><tr>'+
         '<th>Fase</th><th>Jogo</th><th>Data / horário</th><th>Confronto</th><th>Avança se vencer</th><th>Avança se perder</th><th>Status</th>'+
