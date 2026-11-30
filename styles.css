@@ -956,3 +956,14 @@
 .structured-bracket-lane{overflow-x:auto}
 .structured-bracket-rounds{grid-template-columns:repeat(var(--round-count),minmax(190px,1fr));min-width:calc(var(--round-count)*190px);grid-auto-flow:column}
 .structured-round-empty{margin:0;padding:12px 6px;border:1px dashed rgba(106,133,160,.2);border-radius:4px;color:#71879e;font-size:7px;text-align:center}
+
+
+/* Connection controls: one clear source -> destination workflow. */
+.structured-match-routing{gap:8px}
+.structured-match-routing label>span{font-size:8px;letter-spacing:.06em;color:#a8bfd6}
+.structured-match-routing select{min-height:36px;height:36px;padding:7px 9px;font-size:9px;font-weight:700;cursor:pointer}
+.structured-match-routing select:focus,.structured-match-slot select:focus{outline:2px solid rgba(120,174,222,.28);border-color:#8bb9e4}
+.structured-match-routing label>small{font-size:7px;line-height:1.4;color:#a1b4c7}
+.structured-match-slot-linked{padding:7px;border:1px solid rgba(91,151,119,.36);border-radius:5px;background:rgba(52,113,80,.08)}
+.structured-match-linked-team{min-height:30px;display:flex;align-items:center;padding:5px 7px;border:1px solid rgba(105,153,126,.25);border-radius:4px;background:#0d1c18;color:#c4e3cf;font-size:9px;font-weight:800;overflow-wrap:anywhere}
+.structured-match-slot-linked>small{font-size:7px;color:#9bb8a7}
