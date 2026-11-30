@@ -49,7 +49,7 @@ jobs:
           assert 'acs_admin_build_playoffs' in acs
           assert 'profileAvatarFile' in acs
           assert 'tournament_board_documents' in acs6
-          assert 'data-connect-out' in acs6
+          assert 'data-match-route' in acs6\n          assert 'data-match-source' in acs6\n          assert 'function setStructuredMatchRoute' in acs6\n          assert 'function canRouteOutput' in acs6
           assert 'acs_create_team' in acs6
           assert 'name-black' in Path("styles.css").read_text()
           assert 'qualification_draft' in acs
