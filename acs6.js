@@ -308,7 +308,7 @@
   function matchSourceOptions(node,slot){
     const currentEdge=incomingFor(node.id,slot);
     const selected=currentEdge?sourceToken(currentEdge):(node.slots?.[slot]?"team:"+node.slots[slot]:"");
-    const options=['<option value="">Escolha uma origem...</option>'];
+    const options=['<option value="">Escolha uma equipe ou colocação...</option>'];
     const lockedByGroup=new Set(board.nodes.filter(item=>item.type==="group"&&groupHasResults(item))
       .flatMap(group=>group.teamIds||[]));
     const usedInOtherSlot=new Set();
@@ -329,18 +329,18 @@
         const value="group:"+group.id+":place_"+position;
         const edgeAlreadyUsed=board.edges.some(edge=>edge.from===group.id&&edge.result==="place_"+position&&!(edge.to===node.id&&edge.slot===slot));
         if(edgeAlreadyUsed&&selected!==value)continue;
-        options.push('<option value="'+esc(value)+'" '+(selected===value?"selected":"")+'>'+position+'º lugar · '+esc(group.name||"Grupo")+'</option>');
+        options.push('<option value="'+esc(value)+'" '+(selected===value?"selected":"")+'>'+position+'º lugar · '+esc(group.name||"grupo")+'</option>');
       }
     });
-    board.nodes.filter(item=>item.type!=="group"&&item.id!==node.id).forEach(source=>{
-      ["winner","loser"].forEach(result=>{
-        const value="match:"+source.id+":"+result;
-        if(!canUseSource(source.id,result,node.id,slot)&&selected!==value)return;
-        options.push('<option value="'+esc(value)+'" '+(selected===value?"selected":"")+'>'+
-          (result==="winner"?"Vencedor de ":"Perdedor de ")+esc(nodeLabel(source))+'</option>');
-      });
-    });
     return options.join("");
+  }
+  function bracketNodeLabel(node){
+    if(!node)return "partida removida";
+    const lane=node.bracketLane==="upper"?"Upper Bracket":
+      node.bracketLane==="lower"?"Lower Bracket":
+      node.bracketLane==="final"?"Final":"Faixa a definir";
+    const round=node.bracketLane==="final"?"":(" · Rodada "+(Number(node.bracketRound)||"?"));
+    return lane+round+" · "+nodeLabel(node);
   }
   function matchSlotEditor(node,slot){
     const edge=incomingFor(node.id,slot);
@@ -348,25 +348,42 @@
       const source=nodeById(edge.from);
       const origin=source?.type==="group"
         ?resultLabel(edge.result)+" do "+(source.name||"grupo")
-        :resultLabel(edge.result)+" de "+nodeLabel(source);
-      return '<div class="structured-match-slot structured-match-slot-linked"><span>VAGA '+slot+' · CONECTADA AUTOMATICAMENTE</span>'+
+        :resultLabel(edge.result)+" de "+bracketNodeLabel(source);
+      return '<div class="structured-match-slot structured-match-slot-linked"><span>VAGA '+slot+' · PREENCHIDA POR CONEXÃO</span>'+
         '<div class="structured-match-linked-team">'+esc(sourceLabel(node,slot))+'</div>'+
-        '<small>Origem: '+esc(origin)+'. Para trocar, altere a saída na partida de origem.</small></div>';
+        '<small>Origem: '+esc(origin)+'. Configure a conexão na saída da partida anterior.</small></div>';
     }
-    return '<label class="structured-match-slot"><span>VAGA '+slot+'</span><select data-match-source data-node-id="'+esc(node.id)+'" data-match-slot="'+slot+'">'+
+    return '<label class="structured-match-slot"><span>VAGA '+slot+' · EQUIPE / GRUPO</span><select data-match-source data-node-id="'+esc(node.id)+'" data-match-slot="'+slot+'">'+
       matchSourceOptions(node,slot)+'</select><small>'+esc(sourceLabel(node,slot))+'</small></label>';
+  }
+  function canRouteOutput(from,result,to,slot){
+    if(from===to)return false;
+    const withoutCurrent=board.edges.filter(edge=>!(edge.from===from&&edge.result===result));
+    if(withoutCurrent.some(edge=>edge.to===to&&edge.slot===slot))return false;
+    const target=nodeById(to);
+    if(!target||target.type==="group")return false;
+    const targetRow=rowForNode(to);
+    if(["completed","live"].includes(targetRow?.status))return false;
+    const visited=new Set();
+    const reaches=(current,targetId)=>{
+      if(current===targetId)return true;
+      if(visited.has(current))return false;
+      visited.add(current);
+      return withoutCurrent.filter(edge=>edge.from===current).some(edge=>reaches(edge.to,targetId));
+    };
+    return !reaches(to,from);
   }
   function routeTargetOptions(node,result){
     const current=board.edges.find(edge=>edge.from===node.id&&edge.result===result);
     const selected=current?current.to+":"+current.slot:"";
-    const options=['<option value="">Não encaminhar</option>'];
+    const options=['<option value="">Sem destino configurado</option>'];
     board.nodes.filter(item=>item.type!=="group"&&item.id!==node.id).forEach(target=>{
       ["A","B"].forEach(slot=>{
-        const incoming=incomingFor(target.id,slot);
-        if(incoming&&!(incoming.from===node.id&&incoming.result===result))return;
         const value=target.id+":"+slot;
+        if(!canRouteOutput(node.id,result,target.id,slot)&&selected!==value)return;
+        if(target.slots?.[slot]&&selected!==value)return;
         options.push('<option value="'+esc(value)+'" '+(selected===value?"selected":"")+'>'+
-          esc(nodeLabel(target))+' · vaga '+slot+'</option>');
+          esc(bracketNodeLabel(target))+' · Vaga '+slot+'</option>');
       });
     });
     return options.join("");
@@ -401,8 +418,8 @@
       '<div class="structured-match-slots">'+matchSlotEditor(node,"A")+matchSlotEditor(node,"B")+'</div>'+
       (row?.winner_team_id?'<p class="structured-match-result">Vencedor: <b>'+esc(teamById(row.winner_team_id).name)+'</b></p>':"")+
       '<div class="structured-match-routing">'+
-        '<label><span>SE VENCER, AVANÇA PARA</span><select data-match-route data-node-id="'+esc(node.id)+'" data-route-result="winner">'+routeTargetOptions(node,"winner")+'</select><small>'+esc(winnerDest)+'</small></label>'+
-        '<label><span>SE PERDER, AVANÇA PARA</span><select data-match-route data-node-id="'+esc(node.id)+'" data-route-result="loser">'+routeTargetOptions(node,"loser")+'</select><small>'+esc(loserDest)+'</small></label>'+
+        '<label><span>DESTINO DO VENCEDOR</span><select data-match-route data-node-id="'+esc(node.id)+'" data-route-result="winner" '+(["completed","live"].includes(row?.status)?"disabled":"")+'>'+routeTargetOptions(node,"winner")+'</select><small>'+(winnerEdge?"→ "+esc(bracketNodeLabel(nodeById(winnerEdge.to)))+" · Vaga "+winnerEdge.slot:"Sem destino conectado")+'</small></label>'+
+        '<label><span>DESTINO DO PERDEDOR</span><select data-match-route data-node-id="'+esc(node.id)+'" data-route-result="loser" '+(["completed","live"].includes(row?.status)?"disabled":"")+'>'+routeTargetOptions(node,"loser")+'</select><small>'+(loserEdge?"→ "+esc(bracketNodeLabel(nodeById(loserEdge.to)))+" · Vaga "+loserEdge.slot:"Sem destino conectado")+'</small></label>'+
       '</div></article>';
   }
   function organizerGroupCard(group){
@@ -546,21 +563,44 @@
     queueSave();
   }
   function setStructuredMatchRoute(nodeId,result,value){
-    const node=nodeById(nodeId);if(!node)return;
-    const oldEdges=board.edges.filter(edge=>edge.from===nodeId&&edge.result===result);
-    board.edges=board.edges.filter(edge=>!(edge.from===nodeId&&edge.result===result));
-    if(!value){queueSave();return;}
-    const [targetId,slot]=value.split(":");
-    if(!targetId||!slot||incomingFor(targetId,slot)){
-      notify("Essa vaga já está ocupada. Escolha outra.");
-      board.edges.push(...oldEdges);renderBoard();return;
+    const source=nodeById(nodeId);
+    if(!source||!["winner","loser"].includes(result))return;
+    const sourceRow=rowForNode(nodeId);
+    if(["completed","live"].includes(sourceRow?.status)){
+      notify("Esta partida já começou ou foi concluída. As conexões dela estão bloqueadas.");
+      renderBoard();return;
     }
-    if(!validateConnection(nodeId,result,targetId,slot,true)){
-      board.edges.push(...oldEdges);renderBoard();return;
+    const oldEdge=board.edges.find(edge=>edge.from===nodeId&&edge.result===result)||null;
+    const nextEdges=board.edges.filter(edge=>!(edge.from===nodeId&&edge.result===result));
+    if(value){
+      const [targetId,slot]=value.split(":");
+      const target=nodeById(targetId);
+      if(!target||target.type==="group"||!["A","B"].includes(slot)){
+        notify("Destino inválido. Escolha uma vaga A ou B de outra partida.");
+        renderBoard();return;
+      }
+      const occupied=nextEdges.find(edge=>edge.to===targetId&&edge.slot===slot);
+      if(occupied){
+        notify("A Vaga "+slot+" de "+bracketNodeLabel(target)+" já recebe outra conexão.");
+        renderBoard();return;
+      }
+      if(target.slots?.[slot]){
+        notify("A Vaga "+slot+" de "+bracketNodeLabel(target)+" já tem uma equipe direta. Remova a equipe antes de conectar.");
+        renderBoard();return;
+      }
+      const previousEdges=board.edges;
+      board.edges=nextEdges;
+      const valid=validateConnection(nodeId,result,targetId,slot,true);
+      board.edges=previousEdges;
+      if(!valid){renderBoard();return;}
+      board.edges=nextEdges;
+      board.edges.push({id:uuid(),from:nodeId,result,to:targetId,slot});
+      queueSave();return;
     }
-    const target=nodeById(targetId);
-    if(target?.slots)target.slots[slot]=null;
-    board.edges.push({id:uuid(),from:nodeId,result,to:targetId,slot});
+    if(!oldEdge)return;
+    const oldTarget=nodeById(oldEdge.to);
+    board.edges=nextEdges;
+    if(oldTarget?.slots)oldTarget.slots[oldEdge.slot]=null;
     queueSave();
   }
   function addStructuredMatch(lane,round){
@@ -606,25 +646,34 @@
         }
       });
     }
-    $$("[data-match-source]").forEach(select=>select.addEventListener("change",()=>{
-      setStructuredMatchSource(select.dataset.nodeId,select.dataset.matchSlot,select.value);
-    }));
-    $$("[data-match-route]").forEach(select=>select.addEventListener("change",()=>{
-      setStructuredMatchRoute(select.dataset.nodeId,select.dataset.routeResult,select.value);
-    }));
-    $$("[data-match-lane]").forEach(select=>select.addEventListener("change",()=>{
-      const node=nodeById(select.dataset.nodeId);if(!node)return;
-      if(rowForNode(node.id)?.status==="completed"){notify("Não altere a faixa de uma partida que já foi concluída.");renderBoard();return;}
-      node.bracketLane=select.value||null;
-      if(node.bracketLane==="final")node.bracketRound=1;
-      queueSave();
-    }));
-    $$("[data-match-round]").forEach(select=>select.addEventListener("change",()=>{
-      const node=nodeById(select.dataset.nodeId);if(!node)return;
-      if(rowForNode(node.id)?.status==="completed"){notify("Não altere a rodada de uma partida que já foi concluída.");renderBoard();return;}
-      node.bracketRound=select.value?Number(select.value):null;
-      queueSave();
-    }));
+    const editorHost=$("#tournamentBoardLanes");
+    if(editorHost&&editorHost.dataset.editorChangesBound!=="true"){
+      editorHost.dataset.editorChangesBound="true";
+      editorHost.addEventListener("change",event=>{
+        const control=event.target.closest("[data-match-source],[data-match-route],[data-match-lane],[data-match-round]");
+        if(!control||!editorHost.contains(control))return;
+        if(control.matches("[data-match-route]")){
+          setStructuredMatchRoute(control.dataset.nodeId,control.dataset.routeResult,control.value);
+        }else if(control.matches("[data-match-source]")){
+          setStructuredMatchSource(control.dataset.nodeId,control.dataset.matchSlot,control.value);
+        }else if(control.matches("[data-match-lane]")){
+          const node=nodeById(control.dataset.nodeId);if(!node)return;
+          if(["completed","live"].includes(rowForNode(node.id)?.status)){
+            notify("Não altere a faixa de uma partida que já começou ou foi concluída.");renderBoard();return;
+          }
+          node.bracketLane=control.value||null;
+          if(node.bracketLane==="final")node.bracketRound=1;
+          queueSave();
+        }else if(control.matches("[data-match-round]")){
+          const node=nodeById(control.dataset.nodeId);if(!node)return;
+          if(["completed","live"].includes(rowForNode(node.id)?.status)){
+            notify("Não altere a rodada de uma partida que já começou ou foi concluída.");renderBoard();return;
+          }
+          node.bracketRound=control.value?Number(control.value):null;
+          queueSave();
+        }
+      });
+    }
     $$("[data-delete-board-node]").forEach(btn=>btn.addEventListener("click",()=>{
       const id=btn.dataset.deleteBoardNode,node=nodeById(id),row=rowForNode(id);
       if(row?.match_id||row?.status==="completed"||(node?.type==="group"&&groupHasResults(node))){
