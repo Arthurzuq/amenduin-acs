@@ -884,11 +884,19 @@
     for(const node of configuredGames){
       const winnerEdge=board.edges.find(edge=>edge.from===node.id&&edge.result==="winner");
       const loserEdge=board.edges.find(edge=>edge.from===node.id&&edge.result==="loser");
+      const configuredTarget=edge=>{
+        if(!edge)return null;
+        const target=nodeById(edge.to);
+        if(!target||target.type==="group")return null;
+        return configuredGames.some(item=>item.id===target.id)?target:null;
+      };
+      const winnerTarget=configuredTarget(winnerEdge);
+      const loserTarget=configuredTarget(loserEdge);
       const {error}=await supabaseClient.from("tournament_bracket_nodes").update({
-        next_winner_node_id:winnerEdge?(nodeById(winnerEdge.to)?.bracketId||winnerEdge.to):null,
-        next_winner_slot:winnerEdge?winnerEdge.slot:null,
-        next_loser_node_id:loserEdge?(nodeById(loserEdge.to)?.bracketId||loserEdge.to):null,
-        next_loser_slot:loserEdge?loserEdge.slot:null
+        next_winner_node_id:winnerTarget?(winnerTarget.bracketId||winnerTarget.id):null,
+        next_winner_slot:winnerTarget?winnerEdge.slot:null,
+        next_loser_node_id:loserTarget?(loserTarget.bracketId||loserTarget.id):null,
+        next_loser_slot:loserTarget?loserEdge.slot:null
       }).eq("id",node.bracketId);
       if(error)throw error;
     }
