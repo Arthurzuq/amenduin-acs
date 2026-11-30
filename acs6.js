@@ -361,8 +361,15 @@
     return '<label class="structured-match-slot"><span>VAGA '+slot+' · EQUIPE / GRUPO</span><select data-match-source data-node-id="'+esc(node.id)+'" data-match-slot="'+slot+'" '+(slotLocked?"disabled":"")+'>'+
       matchSourceOptions(node,slot)+'</select><small>'+esc(sourceLabel(node,slot))+'</small></label>';
   }
+  function hasPersistedBracketPosition(node){
+    if(!node||node.type==="group")return false;
+    if(node.bracketLane==="final")return true;
+    return ["upper","lower"].includes(node.bracketLane)&&
+      Number.isInteger(Number(node.bracketRound))&&Number(node.bracketRound)>0;
+  }
   function canRouteOutput(from,result,to,slot){
     if(from===to)return false;
+    if(!hasPersistedBracketPosition(nodeById(from))||!hasPersistedBracketPosition(nodeById(to)))return false;
     const withoutCurrent=board.edges.filter(edge=>!(edge.from===from&&edge.result===result));
     if(withoutCurrent.some(edge=>edge.to===to&&edge.slot===slot))return false;
     const target=nodeById(to);
@@ -381,8 +388,9 @@
   function routeTargetOptions(node,result){
     const current=board.edges.find(edge=>edge.from===node.id&&edge.result===result);
     const selected=current?current.to+":"+current.slot:"";
-    const options=['<option value="">Sem destino configurado</option>'];
-    board.nodes.filter(item=>item.type!=="group"&&item.id!==node.id).forEach(target=>{
+    const options=['<option value="">'+(hasPersistedBracketPosition(node)?"Sem destino configurado":"Defina faixa e rodada antes de conectar")+'</option>'];
+    if(!hasPersistedBracketPosition(node))return options.join("");
+    board.nodes.filter(item=>item.type!=="group"&&item.id!==node.id&&hasPersistedBracketPosition(item)).forEach(target=>{
       ["A","B"].forEach(slot=>{
         const value=target.id+":"+slot;
         if(!canRouteOutput(node.id,result,target.id,slot)&&selected!==value)return;
@@ -399,7 +407,8 @@
     const routeLocked=(result)=>{
       const edge=board.edges.find(item=>item.from===node.id&&item.result===result);
       const targetRow=edge?rowForNode(edge.to):null;
-      return ["completed","live"].includes(row?.status)||["completed","live"].includes(targetRow?.status);
+      return !hasPersistedBracketPosition(node)||
+        ["completed","live"].includes(row?.status)||["completed","live"].includes(targetRow?.status);
     };
     const lane=node.bracketLane||"";
     const round=Number(node.bracketRound)||0;
@@ -598,6 +607,10 @@
       const target=nodeById(targetId);
       if(!target||target.type==="group"||!["A","B"].includes(slot)){
         notify("Destino inválido. Escolha uma vaga A ou B de outra partida.");
+        renderBoard();return;
+      }
+      if(!hasPersistedBracketPosition(source)||!hasPersistedBracketPosition(target)){
+        notify("Defina a faixa e a rodada da partida de origem e da partida de destino antes de conectá-las.");
         renderBoard();return;
       }
       if(["completed","live"].includes(rowForNode(targetId)?.status)){
