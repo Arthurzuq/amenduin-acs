@@ -309,13 +309,16 @@
     const currentEdge=incomingFor(node.id,slot);
     const selected=currentEdge?sourceToken(currentEdge):(node.slots?.[slot]?"team:"+node.slots[slot]:"");
     const options=['<option value="">Escolha uma equipe ou colocação...</option>'];
-    const lockedByGroup=new Set(board.nodes.filter(item=>item.type==="group"&&groupHasResults(item))
+    const lockedByGroup=new Set(board.nodes.filter(item=>item.type==="group")
       .flatMap(group=>group.teamIds||[]));
     const usedInOtherSlot=new Set();
     board.nodes.filter(item=>item.type!=="group").forEach(other=>{
       ["A","B"].forEach(otherSlot=>{
         if(other.id===node.id&&otherSlot===slot)return;
-        if(!incomingFor(other.id,otherSlot)&&other.slots?.[otherSlot])usedInOtherSlot.add(other.slots[otherSlot]);
+        const edge=incomingFor(other.id,otherSlot);
+        const resolved=edge?resolveEdgeTeam(edge):null;
+        if(resolved)usedInOtherSlot.add(resolved);
+        else if(!edge&&other.slots?.[otherSlot])usedInOtherSlot.add(other.slots[otherSlot]);
       });
     });
     approvedTeams.forEach(team=>{
@@ -390,7 +393,12 @@
   }
   function structuredMatchCard(node){
     const row=rowForNode(node.id);
-    const status=row?.status==="completed"?"CONCLUÍDA":row?.status==="ready"?"PRONTA":"AGUARDANDO";
+    const status=row?.status==="completed"?"CONCLUÍDA":row?.status==="live"?"EM ANDAMENTO":row?.status==="ready"?"PRONTA":"AGUARDANDO";
+    const routeLocked=(result)=>{
+      const edge=board.edges.find(item=>item.from===node.id&&item.result===result);
+      const targetRow=edge?rowForNode(edge.to):null;
+      return ["completed","live"].includes(row?.status)||["completed","live"].includes(targetRow?.status);
+    };
     const lane=node.bracketLane||"";
     const round=Number(node.bracketRound)||0;
     const laneOptions=[
@@ -418,8 +426,8 @@
       '<div class="structured-match-slots">'+matchSlotEditor(node,"A")+matchSlotEditor(node,"B")+'</div>'+
       (row?.winner_team_id?'<p class="structured-match-result">Vencedor: <b>'+esc(teamById(row.winner_team_id).name)+'</b></p>':"")+
       '<div class="structured-match-routing">'+
-        '<label><span>DESTINO DO VENCEDOR</span><select data-match-route data-node-id="'+esc(node.id)+'" data-route-result="winner" '+(["completed","live"].includes(row?.status)?"disabled":"")+'>'+routeTargetOptions(node,"winner")+'</select><small>'+(winnerEdge?"→ "+esc(bracketNodeLabel(nodeById(winnerEdge.to)))+" · Vaga "+winnerEdge.slot:"Sem destino conectado")+'</small></label>'+
-        '<label><span>DESTINO DO PERDEDOR</span><select data-match-route data-node-id="'+esc(node.id)+'" data-route-result="loser" '+(["completed","live"].includes(row?.status)?"disabled":"")+'>'+routeTargetOptions(node,"loser")+'</select><small>'+(loserEdge?"→ "+esc(bracketNodeLabel(nodeById(loserEdge.to)))+" · Vaga "+loserEdge.slot:"Sem destino conectado")+'</small></label>'+
+        '<label><span>DESTINO DO VENCEDOR</span><select data-match-route data-node-id="'+esc(node.id)+'" data-route-result="winner" '+(routeLocked("winner")?"disabled":"")+'>'+routeTargetOptions(node,"winner")+'</select><small>'+(winnerEdge?"→ "+esc(bracketNodeLabel(nodeById(winnerEdge.to)))+" · Vaga "+winnerEdge.slot:"Sem destino conectado")+'</small></label>'+
+        '<label><span>DESTINO DO PERDEDOR</span><select data-match-route data-node-id="'+esc(node.id)+'" data-route-result="loser" '+(routeLocked("loser")?"disabled":"")+'>'+routeTargetOptions(node,"loser")+'</select><small>'+(loserEdge?"→ "+esc(bracketNodeLabel(nodeById(loserEdge.to)))+" · Vaga "+loserEdge.slot:"Sem destino conectado")+'</small></label>'+
       '</div></article>';
   }
   function organizerGroupCard(group){
@@ -717,11 +725,20 @@
     const node=nodeById(nodeId);if(!node||incomingFor(nodeId,slot))return;
     const oldGroup=board.nodes.find(n=>n.type==="group"&&(n.teamIds||[]).includes(teamId));
     if(oldGroup&&groupHasResults(oldGroup)){notify("O time está em uma fase de grupos com resultados concluídos.");return;}
-    const existing=board.nodes.find(n=>n.type!=="group"&&["A","B"].some(s=>n.slots?.[s]===teamId));
-    if(existing){
-      const existingRow=rowForNode(existing.id);
-      if(existingRow?.match_id||existingRow?.status==="completed"){notify("O time já participa de uma partida concluída.");return;}
-      ["A","B"].forEach(s=>{if(existing.slots?.[s]===teamId)existing.slots[s]=null;});
+    const existingAssignment=board.nodes.filter(match=>match.type!=="group").flatMap(match=>
+      ["A","B"].map(matchSlot=>({match,matchSlot,edge:incomingFor(match.id,matchSlot)}))
+    ).find(({match,matchSlot,edge})=>{
+      if(match.id===nodeId&&matchSlot===slot)return false;
+      if(edge)return resolveEdgeTeam(edge)===teamId;
+      return match.slots?.[matchSlot]===teamId;
+    });
+    if(existingAssignment){
+      const previous=existingAssignment.edge?nodeById(existingAssignment.edge.from):null;
+      const location=previous
+        ?"a Vaga "+existingAssignment.matchSlot+" de "+bracketNodeLabel(existingAssignment.match)+" (vinda de "+bracketNodeLabel(previous)+")"
+        :"a Vaga "+existingAssignment.matchSlot+" de "+bracketNodeLabel(existingAssignment.match);
+      notify("Esta equipe já está atribuída a "+location+". Não é possível duplicá-la.");
+      return;
     }
     if(oldGroup){oldGroup.teamIds=oldGroup.teamIds.filter(id=>id!==teamId);rebuildGroupFixtures(oldGroup);}
     node.slots[slot]=teamId;selectedTeamId=null;pendingOutput=null;queueSave();
