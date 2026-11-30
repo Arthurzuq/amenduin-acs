@@ -54,6 +54,8 @@ jobs:
           assert 'data-match-source' in acs6
           assert 'function setStructuredMatchRoute' in acs6
           assert 'function canRouteOutput' in acs6
+          assert 'hasPersistedBracketPosition' in acs6
+          assert 'Defina a faixa e a rodada' in acs6
           assert 'editorChangesBound' in acs6
           assert 'PREENCHIDA POR CONEXÃO' in acs6
           assert 'refreshMatchAdvancements' in acs6
