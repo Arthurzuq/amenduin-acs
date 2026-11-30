@@ -26,6 +26,8 @@ jobs:
           node --check acs5.js
           node --check match-entry.js
           node --check acs6.js
+          node --check tournament-admin.js
+          node --check tournament-public-table.js
           node --check tournament-public-table.js
           node --check acs7-economy.js
           node --check acs8-cosmetics.js
@@ -38,6 +40,8 @@ jobs:
           app = Path("app.js").read_text()
           acs = Path("acs5.js").read_text()
           acs6 = Path("acs6.js").read_text()
+          admin = Path("tournament-admin.js").read_text()
+          public_bracket = Path("tournament-public-table.js").read_text()
           acs7 = Path("acs7-economy.js").read_text()
           match = Path("match-entry.js").read_text()
           config = Path("supabase-config.js").read_text()
@@ -49,18 +53,20 @@ jobs:
           assert 'from("match_drafts").upsert' in acs
           assert 'acs_admin_build_playoffs' in acs
           assert 'profileAvatarFile' in acs
-          assert 'tournament_board_documents' in acs6
-          assert 'data-match-route' in acs6
-          assert 'data-match-source' in acs6
-          assert 'function setStructuredMatchRoute' in acs6
-          assert 'function canRouteOutput' in acs6
-          assert 'hasPersistedBracketPosition' in acs6
-          assert 'Defina a faixa e a rodada' in acs6
-          assert 'editorChangesBound' in acs6
-          assert 'PREENCHIDA POR CONEXÃO' in acs6
-          assert 'refreshMatchAdvancements' in acs6
+          assert 'window.ACS6 = {uploadImage}' in acs6
+          assert "acs_admin_save_bracket_v2" in admin
+          assert "bracketAdminProgression" in admin
+          assert "data-route" in admin
+          assert "data-schedule-mode" in admin
+          assert "tournament_board_documents" not in admin
+          assert "board_json" not in public_bracket
+          assert "tournament_board_documents" not in public_bracket
+          assert "acs-public-schedule-table" in public_bracket
           assert 'acs_create_team' in acs6
           assert 'name-black' in Path("styles.css").read_text()
+          assert "bracket-v2-page" in Path("styles.css").read_text()
+          assert "tournament-admin.js" in html
+          assert "tournament-public-table.js" in html
           assert 'qualification_draft' in acs
           assert "$$('[data-delete-match]')" in app
           assert 'player_map_stats(player_id,map_number' in app
