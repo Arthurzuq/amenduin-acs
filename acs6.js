@@ -929,6 +929,61 @@
     }
     if(render)renderBoard();
   }
+  async function refreshMatchAdvancements(render=true){
+    if(!supabaseClient||!boardStageId)return;
+    const {data,error}=await supabaseClient.from("tournament_bracket_nodes")
+      .select("*").eq("stage_id",boardStageId);
+    if(error)throw error;
+    const rows=data||[];
+    const findRow=node=>rows.find(row=>
+      row.config?.board_node_id===node?.id||
+      row.id===node?.bracketId||
+      row.id===node?.id
+    );
+    for(const edge of board.edges.filter(item=>["winner","loser"].includes(item.result))){
+      const source=nodeById(edge.from),target=nodeById(edge.to);
+      if(!source||!target||source.type==="group"||target.type==="group")continue;
+      const sourceRow=findRow(source),targetRow=findRow(target);
+      if(!sourceRow||!targetRow)continue;
+      if(["completed","live"].includes(targetRow.status))continue;
+
+      let teamId=null;
+      if(sourceRow.status==="completed"&&sourceRow.winner_team_id){
+        if(edge.result==="winner"){
+          teamId=sourceRow.winner_team_id;
+        }else if(sourceRow.winner_team_id===sourceRow.team_a_id){
+          teamId=sourceRow.team_b_id||null;
+        }else if(sourceRow.winner_team_id===sourceRow.team_b_id){
+          teamId=sourceRow.team_a_id||null;
+        }
+      }
+
+      const teamA=edge.slot==="A"?teamId:targetRow.team_a_id;
+      const teamB=edge.slot==="B"?teamId:targetRow.team_b_id;
+      if(teamA&&teamB&&teamA===teamB){
+        throw new Error("A conexão de "+nodeLabel(source)+" colocaria a mesma equipe nas duas vagas de "+nodeLabel(target)+". Revise as ligações.");
+      }
+      const patch={
+        team_a_id:teamA,
+        team_b_id:teamB,
+        status:teamA&&teamB?"ready":"pending",
+        [edge.slot==="A"?"team_a_source_node_id":"team_b_source_node_id"]:source.bracketId||source.id,
+        [edge.slot==="A"?"team_a_source_result":"team_b_source_result"]:edge.result
+      };
+      const changed=targetRow.team_a_id!==teamA||targetRow.team_b_id!==teamB||
+        targetRow.status!==patch.status||
+        targetRow[edge.slot==="A"?"team_a_source_node_id":"team_b_source_node_id"]!==patch[edge.slot==="A"?"team_a_source_node_id":"team_b_source_node_id"]||
+        targetRow[edge.slot==="A"?"team_a_source_result":"team_b_source_result"]!==edge.result;
+      if(!changed)continue;
+      const {error:updateError}=await supabaseClient.from("tournament_bracket_nodes")
+        .update(patch).eq("id",targetRow.id);
+      if(updateError)throw updateError;
+      Object.assign(targetRow,patch);
+    }
+    bracketRows=rows;
+    if(render)renderBoard();
+  }
+
   async function saveBoard(){
     if(!isAdmin||!currentUser||!supabaseClient){notify("Entre como administrador para salvar o quadro.");return;}
     if(boardBusy)return;
@@ -1014,6 +1069,9 @@
     if(!supabaseClient||!currentUser||!isAdmin)return;
     await loadBoard();
     await refreshGroupAdvancements(false);
+    await refreshMatchAdvancements(false);
+    renderBoard();
+    window.dispatchEvent(new Event("acs:tournament-board-updated"));
     if(typeof window.ACS5_REFRESH_BRACKET_CHOICES==="function")await window.ACS5_REFRESH_BRACKET_CHOICES();
   }
   async function openBoard(){
