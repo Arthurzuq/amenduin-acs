@@ -506,8 +506,8 @@
     setStatus("Grupo removido. Salve para aplicar.");
   }
   function clearIncoming(match,slot) {
-    if (slot==="A") {match.source_a_id=null;match.source_a_result=null;}
-    else {match.source_b_id=null;match.source_b_result=null;}
+    if (slot==="A") {match.source_a_id=null;match.source_a_result=null;match.team_a_id=null;}
+    else {match.source_b_id=null;match.source_b_result=null;match.team_b_id=null;}
   }
   function removeMatch(matchId) {
     const match=matchById(matchId);if(!match)return;
