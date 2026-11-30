@@ -571,6 +571,13 @@
       renderBoard();return;
     }
     const oldEdge=board.edges.find(edge=>edge.from===nodeId&&edge.result===result)||null;
+    if(oldEdge){
+      const oldTargetRow=rowForNode(oldEdge.to);
+      if(["completed","live"].includes(oldTargetRow?.status)){
+        notify("O destino desta conexão já começou ou foi concluído. Não é possível alterar este caminho.");
+        renderBoard();return;
+      }
+    }
     const nextEdges=board.edges.filter(edge=>!(edge.from===nodeId&&edge.result===result));
     if(value){
       const [targetId,slot]=value.split(":");
