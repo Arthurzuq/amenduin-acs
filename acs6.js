@@ -259,12 +259,32 @@
     if(source?.type==="group")return "group:"+edge.from+":"+edge.result;
     return "match:"+edge.from+":"+edge.result;
   }
+  function resolveEdgeTeam(edge){
+    if(!edge)return null;
+    const source=nodeById(edge.from);
+    if(!source)return null;
+    if(source.type==="group"){
+      const position=String(edge.result||"").match(/^place_(\d+)$/);
+      return position?groupPlacementTeam(source,Number(position[1])):null;
+    }
+    const row=rowForNode(source.id);
+    if(!row||row.status!=="completed"||!row.winner_team_id)return null;
+    if(edge.result==="winner")return row.winner_team_id;
+    if(edge.result==="loser"){
+      if(row.winner_team_id===row.team_a_id)return row.team_b_id||null;
+      if(row.winner_team_id===row.team_b_id)return row.team_a_id||null;
+    }
+    return null;
+  }
   function sourceLabel(node,slot){
     const edge=incomingFor(node.id,slot);
     if(edge){
       const source=nodeById(edge.from);
-      if(source?.type==="group")return resultLabel(edge.result)+" do "+(source.name||"grupo");
-      return resultLabel(edge.result)+" de "+(source?nodeLabel(source):"outra partida");
+      const sourceName=source?.type==="group"?(source.name||"grupo"):nodeLabel(source);
+      const resolved=resolveEdgeTeam(edge);
+      return resolved
+        ?teamById(resolved).name+" · "+resultLabel(edge.result)+" de "+sourceName
+        :"Aguardando "+resultLabel(edge.result).toLowerCase()+" de "+sourceName;
     }
     const teamId=node.slots?.[slot];
     return teamId?teamById(teamId).name:"Escolha quem entra nesta vaga";
@@ -323,6 +343,16 @@
     return options.join("");
   }
   function matchSlotEditor(node,slot){
+    const edge=incomingFor(node.id,slot);
+    if(edge){
+      const source=nodeById(edge.from);
+      const origin=source?.type==="group"
+        ?resultLabel(edge.result)+" do "+(source.name||"grupo")
+        :resultLabel(edge.result)+" de "+nodeLabel(source);
+      return '<div class="structured-match-slot structured-match-slot-linked"><span>VAGA '+slot+' · CONECTADA AUTOMATICAMENTE</span>'+
+        '<div class="structured-match-linked-team">'+esc(sourceLabel(node,slot))+'</div>'+
+        '<small>Origem: '+esc(origin)+'. Para trocar, altere a saída na partida de origem.</small></div>';
+    }
     return '<label class="structured-match-slot"><span>VAGA '+slot+'</span><select data-match-source data-node-id="'+esc(node.id)+'" data-match-slot="'+slot+'">'+
       matchSourceOptions(node,slot)+'</select><small>'+esc(sourceLabel(node,slot))+'</small></label>';
   }
@@ -528,6 +558,8 @@
     if(!validateConnection(nodeId,result,targetId,slot,true)){
       board.edges.push(...oldEdges);renderBoard();return;
     }
+    const target=nodeById(targetId);
+    if(target?.slots)target.slots[slot]=null;
     board.edges.push({id:uuid(),from:nodeId,result,to:targetId,slot});
     queueSave();
   }
@@ -558,13 +590,22 @@
       if(!group||!select?.value)return;
       setTeamInGroup(select.value,group.id);
     }));
-    $$("[data-add-match-lane]").forEach(btn=>btn.addEventListener("click",()=>{
-      addStructuredMatch(btn.dataset.addMatchLane,Number(btn.dataset.round));
-    }));
-    $$("[data-add-round-lane]").forEach(btn=>btn.addEventListener("click",()=>{
-      addStructuredRound(btn.dataset.addRoundLane);
-    }));
-    $$("[data-add-final]").forEach(btn=>btn.addEventListener("click",()=>addStructuredMatch("final",1)));
+    const lanesHost=$("#tournamentBoardLanes");
+    if(lanesHost&&lanesHost.dataset.addActionsBound!=="true"){
+      lanesHost.dataset.addActionsBound="true";
+      lanesHost.addEventListener("click",event=>{
+        const button=event.target.closest("[data-add-match-lane],[data-add-round-lane],[data-add-final]");
+        if(!button||!lanesHost.contains(button))return;
+        event.preventDefault();
+        if(button.dataset.addMatchLane){
+          addStructuredMatch(button.dataset.addMatchLane,Number(button.dataset.round));
+        }else if(button.dataset.addRoundLane){
+          addStructuredRound(button.dataset.addRoundLane);
+        }else if(button.hasAttribute("data-add-final")){
+          addStructuredMatch("final",1);
+        }
+      });
+    }
     $$("[data-match-source]").forEach(select=>select.addEventListener("change",()=>{
       setStructuredMatchSource(select.dataset.nodeId,select.dataset.matchSlot,select.value);
     }));
@@ -962,7 +1003,12 @@
   }
   function queueSave(){
     renderBoard();$("#boardSaveState").textContent="Alterações pendentes · salvando automaticamente...";
-    clearTimeout(saveTimer);saveTimer=setTimeout(saveBoard,650);
+    clearTimeout(saveTimer);
+    const attemptSave=()=>{
+      if(boardBusy){saveTimer=setTimeout(attemptSave,250);return;}
+      saveBoard();
+    };
+    saveTimer=setTimeout(attemptSave,650);
   }
   async function refreshAfterMatch(){
     if(!supabaseClient||!currentUser||!isAdmin)return;
