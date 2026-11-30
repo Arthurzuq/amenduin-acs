@@ -247,29 +247,9 @@
 .tournament-review-badge{position:absolute;right:14px;top:14px;padding:7px 9px;border-radius:4px;border:1px solid #8a7743;background:#2c2618;color:#f4d47a;font-size:8px;font-weight:800;letter-spacing:.08em;text-transform:uppercase}
 .tournament-review-badge.status-approved{border-color:#286f4b;background:#112b20;color:#71e5a4}.tournament-review-badge.status-rejected{border-color:#7a3c45;background:#32171d;color:#ff929c}
 .tournament-review-actions{position:absolute;right:12px;bottom:12px;display:flex;gap:6px}.tournament-review-actions .btn{padding:7px 9px;font-size:8px}
-@media(max-width:700px){.board-page-head{display:grid}.board-head-actions{width:100%}.board-head-actions .btn{flex:1}.tournament-team-profile{padding-right:12px;padding-bottom:52px}.tournament-review-badge{top:auto;bottom:12px;left:12px;right:auto}.tournament-review-actions{bottom:10px;right:10px}.team-profile-card{flex-wrap:wrap}.team-edit-form{grid-template-columns:1fr}.team-edit-form .modal-actions{grid-column:auto}.board-canvas-wrap{max-height:58vh;min-height:360px}.board-save-state{font-size:8px}}
-
-
-
-
-/* ACS 7.0 — economy dashboard and match reports */
-.economy-intro{display:flex;gap:12px;align-items:flex-start;padding:14px 16px;border:1px solid #35475c;border-radius:7px;background:#111c2a;color:#aebfd2;font-size:10px;line-height:1.6;margin:14px 0}
-.economy-intro b{color:#eef5ff;white-space:nowrap}.economy-balance-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px;margin:14px 0}
-.economy-balance-card{padding:19px;border:1px solid var(--line);border-radius:8px;background:linear-gradient(135deg,#172536,#0d141e);display:grid;gap:7px}
-.economy-balance-card strong{font:800 32px var(--display);color:#8ce2b0;letter-spacing:.01em}
-.economy-balance-card small{font-size:9px;color:var(--muted)}
-.economy-payroll-actions{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
-.economy-salary-editor{display:grid;grid-template-columns:minmax(170px,1.5fr) minmax(150px,1fr) auto;gap:10px;align-items:end;padding:13px;border:1px solid var(--line);border-radius:7px;background:#101923}
-.economy-salary-editor .btn{white-space:nowrap}
-.economy-contract,.economy-transaction{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 13px;border:1px solid var(--line);border-radius:6px;background:#0e151f}
 .economy-contract>div,.economy-transaction>div{flex:1;min-width:0}
 .economy-contract b,.economy-transaction b{display:block;font-size:11px}
 .economy-contract small,.economy-transaction small{display:block;margin-top:4px;color:var(--muted);font-size:9px;line-height:1.5}
-.economy-contract>strong,.economy-transaction>strong{font:700 14px var(--display);color:#a9e7c2;white-space:nowrap}
-.economy-transaction.is-debit>strong{color:#f39b9b}.economy-transaction.is-credit>strong{color:#8ce2b0}
-.economy-own-salary{padding:16px;border:1px solid #315d4b;border-radius:7px;background:#10251c;display:grid;gap:6px}
-.economy-own-salary b{font:800 24px var(--display);color:#8ce2b0}.economy-own-salary span{font-size:10px;color:#a9c7b6}
-.economy-transfer-form{display:grid;grid-template-columns:1.3fr .7fr 1.2fr auto;gap:10px;align-items:end}
 .economy-prize-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
 .economy-prize-preview{display:flex;justify-content:space-between;align-items:center;margin-top:14px;padding:13px 15px;border:1px solid #375b49;background:#10251c;border-radius:7px;color:#a9c7b6;font-size:10px}
 .economy-prize-preview strong{font:800 23px var(--display);color:#8ce2b0}
@@ -593,6 +573,26 @@
 
 
 
+@media(max-width:700px){.tournament-team-profile{padding-right:12px;padding-bottom:52px}.tournament-review-badge{top:auto;bottom:12px;left:12px;right:auto}.tournament-review-actions{bottom:10px;right:10px}.team-profile-card{flex-wrap:wrap}.team-edit-form{grid-template-columns:1fr}.team-edit-form .modal-actions{grid-column:auto}}
+
+/* ACS Tournament Bracket v2 — form-first administrator interface. */
+.bracket-v2-page{width:100%;max-width:1240px;margin:0 auto;padding-bottom:40px}
+.bracket-v2-header{display:flex;justify-content:space-between;align-items:flex-end;gap:18px;margin-bottom:14px}
+.bracket-v2-header h1{font:800 clamp(25px,3.5vw,38px) var(--display);margin:5px 0}
+.bracket-v2-header p{margin:4px 0 0;color:var(--muted);font-size:11px}
+.bracket-v2-header-actions{display:flex;gap:8px;flex-wrap:wrap}
+.bracket-v2-status{margin:10px 0 16px;padding:11px 13px;border:1px solid #31465e;border-radius:7px;background:#111e2d;color:#a9c1d9;font-size:10px;line-height:1.5}
+.bracket-v2-status.error{border-color:#78414a;background:#28171d;color:#f2a7ad}
+.bracket-v2-section{margin:18px 0;padding:15px;border:1px solid var(--line);border-radius:9px;background:#0e1621}
+.bracket-v2-section-head{display:flex;align-items:flex-end;justify-content:space-between;gap:14px;margin-bottom:12px;padding-bottom:10px;border-bottom:1px solid #29394d}
+.bracket-v2-section-head h2{margin:3px 0 4px;font:800 22px var(--display);letter-spacing:.04em}
+.bracket-v2-section-head p{margin:0;color:#8ea2b8;font-size:10px;line-height:1.5}
+.bracket-v2-groups{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px;align-items:start}
+.bracket-v2-group{min-width:0;padding:12px;border:1px solid #34475c;border-radius:8px;background:linear-gradient(150deg,#172536,#101923)}
+.bracket-v2-group>header{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:11px;padding-bottom:9px;border-bottom:1px solid #2d4158}
+.bracket-v2-group>header>div{display:grid;gap:4px;min-width:0}
+.bracket-v2-group>header small{color:#84acd2;font-size:8px;font-weight:800;letter-spacing:.1em}
+.bracket-v2-group>header input{width:100%;min-width:0;max-width:230px;border:1px solid transparent;border-radius:5px;background:transparent;color:#f0f5fa;font:700 20px var(--display);padding:3px 5px}
 @media(max-width:700px){.tournament-team-profile{padding-right:12px;padding-bottom:52px}.tournament-review-badge{top:auto;bottom:12px;left:12px;right:auto}.tournament-review-actions{bottom:10px;right:10px}.team-profile-card{flex-wrap:wrap}.team-edit-form{grid-template-columns:1fr}.team-edit-form .modal-actions{grid-column:auto}}
 
 /* ACS Tournament Bracket v2 — form-first administrator interface. */
