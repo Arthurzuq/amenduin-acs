@@ -2,7 +2,7 @@ name: ACS 5.0 validation
 
 on:
   push:
-    branches: [acs5/materialize, acs6/profile-team-tournament-board, acs7/match-fix-and-economy]
+    branches: [main, acs5/materialize, acs6/profile-team-tournament-board, acs7/match-fix-and-economy]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -27,7 +27,6 @@ jobs:
           node --check match-entry.js
           node --check acs6.js
           node --check tournament-admin.js
-          node --check tournament-public-table.js
           node --check tournament-public-table.js
           node --check acs7-economy.js
           node --check acs8-cosmetics.js
@@ -67,6 +66,8 @@ jobs:
           assert "bracket-v2-page" in Path("styles.css").read_text()
           assert "tournament-admin.js" in html
           assert "tournament-public-table.js" in html
+          assert Path("supabase/migrations/20261130151000_acs_tournament_bracket_v2.sql").exists()
+          assert "DROP TABLE IF EXISTS public.tournament_board_documents" in Path("supabase/migrations/20261130151000_acs_tournament_bracket_v2.sql").read_text()
           assert 'qualification_draft' in acs
           assert "$$('[data-delete-match]')" in app
           assert 'player_map_stats(player_id,map_number' in app
