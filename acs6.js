@@ -346,6 +346,8 @@
     return lane+round+" · "+nodeLabel(node);
   }
   function matchSlotEditor(node,slot){
+    const row=rowForNode(node.id);
+    const slotLocked=["completed","live"].includes(row?.status);
     const edge=incomingFor(node.id,slot);
     if(edge){
       const source=nodeById(edge.from);
@@ -356,7 +358,7 @@
         '<div class="structured-match-linked-team">'+esc(sourceLabel(node,slot))+'</div>'+
         '<small>Origem: '+esc(origin)+'. Configure a conexão na saída da partida anterior.</small></div>';
     }
-    return '<label class="structured-match-slot"><span>VAGA '+slot+' · EQUIPE / GRUPO</span><select data-match-source data-node-id="'+esc(node.id)+'" data-match-slot="'+slot+'">'+
+    return '<label class="structured-match-slot"><span>VAGA '+slot+' · EQUIPE / GRUPO</span><select data-match-source data-node-id="'+esc(node.id)+'" data-match-slot="'+slot+'" '+(slotLocked?"disabled":"")+'>'+
       matchSourceOptions(node,slot)+'</select><small>'+esc(sourceLabel(node,slot))+'</small></label>';
   }
   function canRouteOutput(from,result,to,slot){
@@ -543,6 +545,10 @@
   }
   function setStructuredMatchSource(nodeId,slot,value){
     const node=nodeById(nodeId);if(!node)return;
+    if(["completed","live"].includes(rowForNode(nodeId)?.status)){
+      notify("As vagas de uma partida que já começou ou foi concluída não podem ser alteradas.");
+      renderBoard();return;
+    }
     const oldEdges=board.edges.filter(edge=>edge.to===nodeId&&edge.slot===slot);
     board.edges=board.edges.filter(edge=>!(edge.to===nodeId&&edge.slot===slot));
     if(!value){
@@ -592,6 +598,10 @@
       const target=nodeById(targetId);
       if(!target||target.type==="group"||!["A","B"].includes(slot)){
         notify("Destino inválido. Escolha uma vaga A ou B de outra partida.");
+        renderBoard();return;
+      }
+      if(["completed","live"].includes(rowForNode(targetId)?.status)){
+        notify("A partida de destino já começou ou foi concluída. Escolha outra partida.");
         renderBoard();return;
       }
       const occupied=nextEdges.find(edge=>edge.to===targetId&&edge.slot===slot);
@@ -723,6 +733,9 @@
   }
   function setTeamInSlot(teamId,nodeId,slot){
     const node=nodeById(nodeId);if(!node||incomingFor(nodeId,slot))return;
+    if(["completed","live"].includes(rowForNode(nodeId)?.status)){
+      notify("Não altere as equipes de uma partida que já começou ou foi concluída.");return;
+    }
     const oldGroup=board.nodes.find(n=>n.type==="group"&&(n.teamIds||[]).includes(teamId));
     if(oldGroup&&groupHasResults(oldGroup)){notify("O time está em uma fase de grupos com resultados concluídos.");return;}
     const existingAssignment=board.nodes.filter(match=>match.type!=="group").flatMap(match=>
