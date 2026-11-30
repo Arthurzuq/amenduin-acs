@@ -33,7 +33,10 @@
     }
     if(schedule.mode==="after"&&schedule.after_match_id) {
       const previous=byId.get(schedule.after_match_id);
-      return "Logo após "+(previous?matchLabel(previous,groups):"outra partida");
+      const previousLabel=previous
+        ? (previous.bracket_side==="groups" ? (groups.get(previous.group_id)?.name||"Grupo")+" · " : "")+matchLabel(previous,groups)
+        : "outra partida";
+      return "Logo após "+previousLabel;
     }
     return "A definir";
   }
