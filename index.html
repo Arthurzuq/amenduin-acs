@@ -238,7 +238,7 @@
             <div><span class="eyebrow">ACOMPANHAMENTO PÚBLICO</span><h3>Chaveamento do campeonato</h3></div>
             <button class="btn btn-ghost btn-small" id="refreshTournamentPublicSchedule" type="button">↻ Atualizar tabela</button>
           </div>
-          <p class="form-note">Veja o chaveamento completo em uma única visão horizontal: grupos, Upper Bracket, Lower Bracket e Final.</p>
+          <p class="form-note">Acompanhe os confrontos, horários, resultados e destino de vencedores e perdedores.</p>
           <div id="tournamentPublicSchedule"><div class="market-empty">Carregando tabela de jogos...</div></div>
           <small class="acs-public-table-updated" id="tournamentPublicScheduleUpdated"></small>
         </section>
@@ -248,25 +248,33 @@
         </section>
       </section>
 
-      <section class="page tournament-board-page" id="page-tournament-board">
-        <div class="board-page-head">
-          <div><span class="eyebrow">ACS / TOURNAMENT STUDIO</span><h1>ORGANIZAR CAMPEONATO</h1><p>Distribua equipes, monte rodadas e defina exatamente para onde cada resultado avança.</p></div>
-          <div class="board-head-actions"><button class="btn btn-ghost" id="boardBackButton">← Voltar ao campeonato</button><button class="btn btn-primary" id="boardSaveButton">Salvar organização</button></div>
-        </div>
-        <div class="board-instructions"><b>1. Grupos:</b> adicione as equipes; os confrontos são gerados automaticamente. <b>2. Partidas:</b> crie rodadas na Upper e Lower Bracket e escolha faixa/rodada de cada partida. Nas vagas A/B, escolha uma equipe direta ou colocação de grupo. <b>3. Conexões entre partidas:</b> faça isso somente na partida de origem, nos campos <b>Destino do vencedor</b> e <b>Destino do perdedor</b>. As duas partidas precisam ter faixa e rodada definidas. Escolha a partida seguinte e a vaga A/B. A vaga de destino será preenchida automaticamente; não selecione o vencedor/perdedor de novo nela. Para desfazer, escolha “Sem destino configurado”.</div>
-        <div class="tournament-board-toolbar">
-          <button class="btn btn-ghost btn-small" id="boardAddGroupButton">＋ Criar grupo</button>
-          <button class="btn btn-danger btn-small" id="boardClearButton">Limpar organização</button>
-          <span id="boardSaveState" class="board-save-state">Carregando organização...</span>
-        </div>
-        <section class="structured-organizer-groups-section">
-          <div class="structured-organizer-section-head"><div><span class="eyebrow">PRIMEIRA ETAPA</span><h2>FASE DE GRUPOS</h2></div><small>Todos contra todos · classificação usada nas vagas iniciais</small></div>
-          <div id="tournamentBoardGroups" class="structured-organizer-groups"><div class="market-empty">Carregando grupos...</div></div>
+      <section class="page tournament-board-page bracket-v2-page" id="page-tournament-board">
+        <header class="bracket-v2-header">
+          <div><span class="eyebrow">ACS / TOURNAMENT CONTROL</span><h1>ORGANIZAÇÃO DO CAMPEONATO</h1><p>Grupos, partidas, progressão e horários em um único formulário.</p></div>
+          <div class="bracket-v2-header-actions">
+            <button class="btn btn-ghost" type="button" id="bracketBackButton">← Voltar</button>
+            <button class="btn btn-primary" type="button" id="bracketSaveButton">Salvar estrutura</button>
+          </div>
+        </header>
+        <div class="bracket-v2-status" id="bracketAdminStatus" role="status">Carregando estrutura...</div>
+        <section class="bracket-v2-section">
+          <div class="bracket-v2-section-head"><div><span class="eyebrow">ETAPA 01</span><h2>FASE DE GRUPOS</h2><p>Selecione as equipes. Os confrontos todos-contra-todos são montados automaticamente.</p></div><button class="btn btn-ghost btn-small" type="button" id="bracketAddGroupButton">＋ Criar grupo</button></div>
+          <div class="bracket-v2-groups" id="bracketAdminGroups"><div class="market-empty">Carregando grupos...</div></div>
         </section>
-        <section class="structured-organizer-bracket-section">
-          <div class="structured-organizer-section-head"><div><span class="eyebrow">SEGUNDA ETAPA</span><h2>CHAVES ELIMINATÓRIAS</h2></div><small>Defina faixa, rodada, origem das vagas e destino de cada resultado</small></div>
-          <div id="tournamentBoardLanes" class="structured-organizer-lanes"><div class="market-empty">Carregando rodadas...</div></div>
+        <section class="bracket-v2-section">
+          <div class="bracket-v2-section-head"><div><span class="eyebrow">ETAPA 02</span><h2>PARTIDAS ELIMINATÓRIAS</h2><p>Cadastre cada partida e escolha as equipes das vagas que não recebem uma conexão.</p></div></div>
+          <div class="bracket-v2-add-match">
+            <label>Faixa<select id="bracketNewMatchLane"><option value="upper">Upper Bracket</option><option value="lower">Lower Bracket</option><option value="final">Final</option></select></label>
+            <label>Rodada<input id="bracketNewMatchRound" type="number" min="1" max="30" value="1"></label>
+            <button class="btn btn-ghost" type="button" id="bracketAddMatchButton">＋ Adicionar partida</button>
+          </div>
+          <div class="bracket-v2-matches" id="bracketAdminMatches"><div class="bracket-v2-empty">Nenhuma partida eliminatória cadastrada.</div></div>
         </section>
+        <section class="bracket-v2-section">
+          <div class="bracket-v2-section-head"><div><span class="eyebrow">ETAPA 03</span><h2>PROGRESSÃO DOS RESULTADOS</h2><p>Escolha para qual vaga vai o vencedor e para qual vai o perdedor. Faça cada conexão uma única vez.</p></div></div>
+          <div id="bracketAdminProgression"><div class="bracket-v2-empty">A progressão aparecerá quando existirem partidas.</div></div>
+        </section>
+        <p class="bracket-v2-footnote">Partidas iniciadas ou concluídas ficam protegidas. Alterações só entram na competição depois de salvar. A tabela pública e o registro de resultados usam os mesmos dados.</p>
       </section>
 
       <section class="page" id="page-admin">
@@ -416,7 +424,8 @@
   <script src="app.js?v=acs10.5-schedule-admin-state-1"></script>
   <script src="acs5.js?v=acs-bracket-lanes-1"></script>
   <script src="match-entry.js?v=acs10.5-match-flow-unblock-1"></script>
-  <script src="acs6.js?v=acs-canonical-connections-3"></script>
+  <script src="acs6.js?v=acs-team-profile-only-1"></script>
+  <script src="tournament-admin.js?v=acs-bracket-v2-1"></script>
   <script src="acs7-economy.js?v=acs10-economy-core-1"></script>
   <script src="acs8-cosmetics.js?v=acs9.1"></script>
   <script src="acs9-community.js?v=acs10.7-career-achievement-layout-1"></script>
