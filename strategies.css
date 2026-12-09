@@ -125,12 +125,12 @@
 .strategy-map-board{isolation:isolate}
 .strategy-grenade-layer{position:absolute;inset:0;z-index:3;pointer-events:none;overflow:visible}
 .strategy-grenade-projectile,.strategy-grenade-impact{position:absolute;transform:translate(-50%,-50%);background-image:url("assets/strategy/grenade-sprites.png");background-repeat:no-repeat;background-size:400% 200%;background-color:transparent;pointer-events:none}
-.strategy-grenade-projectile{width:38px;height:38px;filter:drop-shadow(0 3px 6px #000b);animation:grenade-flight-pulse .18s ease-in-out infinite alternate}
-.strategy-grenade-impact{display:grid;place-items:center;filter:drop-shadow(0 0 9px #d9e8f188);animation:grenade-impact-in .22s ease-out both}
-.strategy-grenade-impact[data-grenade-type="smoke"]{width:112px;height:112px;filter:drop-shadow(0 0 12px #c7d6df66);animation:smoke-impact 2.4s ease-in-out infinite alternate}
-.strategy-grenade-impact[data-grenade-type="molotov"]{width:112px;height:84px;filter:drop-shadow(0 0 10px #ff9b3a88);animation:molotov-impact .55s ease-in-out infinite alternate}
-.strategy-grenade-impact[data-grenade-type="he"]{width:76px;height:76px;filter:drop-shadow(0 0 18px #ff9b4dcc);animation:grenade-impact-in .16s ease-out both}
-.strategy-grenade-impact[data-grenade-type="flash"]{width:78px;height:78px;filter:drop-shadow(0 0 22px #d8f8ff);animation:flash-impact .18s ease-out both}
+.strategy-grenade-projectile{width:38px;height:38px;filter:drop-shadow(0 3px 6px #000b);animation:none}
+.strategy-grenade-impact{display:grid;place-items:center;filter:drop-shadow(0 0 9px #d9e8f188);animation:none}
+.strategy-grenade-impact[data-grenade-type="smoke"]{width:112px;height:112px;filter:drop-shadow(0 0 12px #c7d6df66)}
+.strategy-grenade-impact[data-grenade-type="molotov"]{width:112px;height:84px;filter:drop-shadow(0 0 10px #ff9b3a88)}
+.strategy-grenade-impact[data-grenade-type="he"]{width:76px;height:76px;filter:drop-shadow(0 0 18px #ff9b4dcc)}
+.strategy-grenade-impact[data-grenade-type="flash"]{width:78px;height:78px;filter:drop-shadow(0 0 22px #d8f8ff)}
 @keyframes grenade-flight-pulse{from{filter:drop-shadow(0 2px 4px #0008)}to{filter:drop-shadow(0 0 9px #d9edff)}}
 @keyframes grenade-impact-in{from{opacity:0;scale:.45}to{opacity:1;scale:1}}
 @keyframes smoke-impact{from{opacity:.72;scale:.94}to{opacity:.96;scale:1.08}}
