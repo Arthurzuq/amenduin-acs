@@ -431,7 +431,7 @@
     $("#editorSide").addEventListener("change",markDirty);
     $("#editorMap").addEventListener("change",handleMapChange);
     $("#saveStrategyButton").addEventListener("click",saveStrategy);
-    $("#timelineRange").addEventListener("input",event=>{stopPlayback();setTime(event.target.value);});
+    $("#timelineRange").addEventListener("input",event=>{stopPlayback();setStage(event.target.value);});
     $("#durationInput").addEventListener("change",updateDuration);
     $("#playButton").addEventListener("click",togglePlayback);
     $("#rewindButton").addEventListener("click",()=>{stopPlayback();setTime(0);});
@@ -602,7 +602,7 @@
   }
   function applyReadOnlyUI() {
     const readOnly = !canEditActiveStrategy();
-    ["editorTitle","editorMap","editorSide","editorDescription","sharedTeamSelect","newPlayerName","newPlayerSide","nextAction","durationInput"]
+    ["editorTitle","editorMap","editorSide","editorDescription","sharedTeamSelect","newPlayerName","newPlayerSide","nextAction","grenadeThrowMode","durationInput"]
       .forEach(id => { const el=$("#"+id); if(el) el.disabled=readOnly; });
     ["addPlayerButton","undoWaypointButton","saveStrategyButton","utilityLibraryButton","saveGrenadeUtilityButton"]
       .forEach(id => { const el=$("#"+id); if(el) el.disabled=readOnly; });
