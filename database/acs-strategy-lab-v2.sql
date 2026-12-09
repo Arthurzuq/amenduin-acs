@@ -70,6 +70,9 @@ create table if not exists public.acs_strategy_versions (
 create index if not exists acs_strategy_versions_owner_idx
   on public.acs_strategy_versions (strategy_id, user_id, created_at desc);
 
+create index if not exists acs_strategy_versions_user_id_idx
+  on public.acs_strategy_versions (user_id);
+
 alter table public.acs_strategy_versions enable row level security;
 
 drop policy if exists "Owners can view their strategy versions" on public.acs_strategy_versions;
@@ -88,7 +91,8 @@ revoke all on public.acs_strategy_versions from anon;
 create or replace function public.acs_record_strategy_version()
 returns trigger
 language plpgsql
-as $$
+set search_path = ''
+as $
 begin
   if tg_op = 'INSERT' then
     insert into public.acs_strategy_versions
