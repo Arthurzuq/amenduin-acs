@@ -12,7 +12,7 @@
     {name:"Nuke",id:"de_nuke",scale:7,radar:"assets/strategy/radars/de_nuke_radar_psd.png",lowerRadar:"assets/strategy/radars/de_nuke_lower_radar_psd.png"}
   ];
   const COLORS = ["#f0c66a","#73b7ee","#e98c83","#8acb9f","#c59ae8","#f19bbf","#a9c6d8","#d1d77c","#e6a37b","#8ed1cf"];
-  const ACTION_LABELS = {move:"Movimentação",run:"Corrida",hold:"Segurar posição",smoke:"Smoke",flash:"Flashbang",molotov:"Molotov / Incendiária",he:"Granada HE",plant:"Plant"};
+  const ACTION_LABELS = {spawn:"Posição inicial",move:"Movimentação",run:"Corrida",hold:"Segurar posição",smoke:"Smoke",flash:"Flashbang",molotov:"Molotov / Incendiária",he:"Granada HE",plant:"Plant"};
   const DEFAULT_SITES = {
     "Ancient":{T:{x:48.5,y:87},CT:{x:51,y:17},A:{x:31,y:25},B:{x:80,y:40}},
     "Anubis":{T:{x:58,y:93},CT:{x:61,y:22},A:{x:22,y:29},B:{x:78,y:30}},
@@ -489,7 +489,7 @@
       t: Math.max(0, Number(point.t) || 0),
       x: Math.max(0, Math.min(100, Number(point.x) || 0)),
       y: Math.max(0, Math.min(100, Number(point.y) || 0)),
-      action: ["move","run","hold","plant"].includes(point.action) ? point.action : "move"
+      action: ["spawn","move","run","hold","plant"].includes(point.action) ? point.action : "move"
     };
   }
   readPayload = function(payload) {
@@ -1940,6 +1940,7 @@
   let stageScheduleReady = false;
 
   const ACTION_TIME_MODEL = {
+    spawn: {speed:215, wait:0, label:"Posição inicial", hint:"Ponto inicial do jogador; não consome tempo de movimentação"},
     move: {speed:215, wait:0, label:"Movimentação (rifle)", hint:"Velocidade de referência: AK-47"},
     run: {speed:250, wait:0, label:"Corrida (faca)", hint:"Velocidade de referência: faca"},
     hold: {speed:215, wait:2, label:"Parada / segurar posição", hint:"Deslocamento + 2 s parado"},
@@ -2148,7 +2149,7 @@
         description="Início "+formatTime(item.startTime||0)+" · deslocamento "+(item.travelSeconds||0).toFixed(2)+" s"+
           (item.actionSeconds? " · ação "+item.actionSeconds.toFixed(1)+" s":"");
         duration=item.durationSeconds||0;
-        icon=item.action==="plant"?"P":item.action==="hold"?"H":item.action==="run"?"R":"M";
+        icon=item.action==="spawn"?"S":item.action==="plant"?"P":item.action==="hold"?"H":item.action==="run"?"R":"M";
       }
       return '<div class="strategy-stage-action">'+
         '<i class="strategy-stage-action-icon">'+icon+'</i>'+
@@ -2237,6 +2238,8 @@
           group.sort((a,b)=>a.time-b.time);
           group.forEach((event,sequence)=>{event.record.sequence=sequence;});
         });
+        const firstPoint=player.points.slice().sort((a,b)=>pointStage(a)-pointStage(b)||pointSequence(a)-pointSequence(b))[0];
+        if(firstPoint)firstPoint.action="spawn";
       });
     }
     players.forEach(player=>player.points.forEach(point=>{
@@ -2315,10 +2318,11 @@
   function allocateEventId() { return newId(); }
   function createPlayerWaypoint(player,target,action,stage,sequence,route,origin) {
     const hasOrigin=!!origin;
-    const travelSeconds=estimateMovementSeconds(route,action,hasOrigin);
-    const actionSeconds=stageActionExtraSeconds(action);
+    const storedAction=hasOrigin?action:"spawn";
+    const travelSeconds=estimateMovementSeconds(route,storedAction,hasOrigin);
+    const actionSeconds=stageActionExtraSeconds(storedAction);
     return {
-      id:allocateEventId(),stageIndex:stage,sequence,action,
+      id:allocateEventId(),stageIndex:stage,sequence,action:storedAction,
       x:target.x,y:target.y,
       ...(route&&route.length>=2?{path:route}:{}),
       travelSeconds,actionSeconds,durationSeconds:travelSeconds+actionSeconds,
