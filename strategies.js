@@ -2178,12 +2178,14 @@
       }else{
         const player=players.find(item=>item.id===button.dataset.player);
         if(!player)return;
-        const previousPoints=player.points.slice();
+        const previousPoints=player.points.map(point=>({...point,path:Array.isArray(point.path)?point.path.map(pos=>({...pos})):point.path}));
+        const previousGrenades=grenades.map(item=>({...item,from:{...item.from},to:{...item.to}}));
         player.points=player.points.filter(point=>point.id!==id);
         try{
           await rebuildPlayerQueuePaths(player);
         }catch(error){
           player.points=previousPoints;
+          grenades=previousGrenades;
           recalculateStageSchedule();
           notify("Não foi possível remover esse ponto sem invalidar a rota: "+error.message);
           return;
@@ -2655,12 +2657,14 @@
       recalculateStageSchedule();
     }else{
       const player=players.find(item=>item.id===playerId);
-      const previousPoints=player.points.slice();
+      const previousPoints=player.points.map(point=>({...point,path:Array.isArray(point.path)?point.path.map(pos=>({...pos})):point.path}));
+      const previousGrenades=grenades.map(item=>({...item,from:{...item.from},to:{...item.to}}));
       player.points=player.points.filter(point=>point.id!==last.record.id);
       try{
         await rebuildPlayerQueuePaths(player);
       }catch(error){
         player.points=previousPoints;
+        grenades=previousGrenades;
         recalculateStageSchedule();
         notify("Não foi possível remover esse ponto sem invalidar a rota: "+error.message);
         return;
