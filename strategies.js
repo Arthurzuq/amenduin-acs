@@ -2180,7 +2180,7 @@
       const savedPlayer=savedPlayers.find(item=>item.id===player.id)||savedPlayers[index]||{};
       const savedPoints=(Array.isArray(savedPlayer.points)?savedPlayer.points:[]).filter(point=>!GRENADE_META[point.action]);
       player.points.forEach((point,pointIndex)=>{
-        const saved=savedPoints.find(item=>item.id&&item.id===point.id)||savedPoints[pointIndex]||{};
+        const saved=savedPoints.find(item=>item.id&&item.id===point.id)||savedPoints.find(item=>item.action===point.action&&Math.abs((Number(item.t)||0)-(Number(point.t)||0))<.001&&Math.abs((Number(item.x)||0)-(Number(point.x)||0))<.001&&Math.abs((Number(item.y)||0)-(Number(point.y)||0))<.001)||savedPoints[pointIndex]||{};
         if(source.version>=4){
           point.id=saved.id||point.id||newId();
           point.stageIndex=Number.isInteger(Number(saved.stageIndex))?Number(saved.stageIndex):Math.floor((Number(saved.t)||0)/legacyStageSeconds);
