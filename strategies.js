@@ -2128,9 +2128,9 @@
         index===active?"is-active":"",
         count?"has-events":"is-empty"
       ].filter(Boolean).join(" ");
-      return '<button class="'+classes+'" type="button" data-stage-index="'+index+'" aria-pressed="'+(index===selectedStageIndex)+'" title="Etapa '+(index+1)+' · '+count+' ações · '+seconds.toFixed(2)+' segundos">'+
+      return '<button class="'+classes+'" type="button" data-stage-index="'+index+'" aria-pressed="'+(index===selectedStageIndex)+'" title="Etapa '+(index+1)+' · '+count+' eventos · '+seconds.toFixed(2)+' segundos">'+
         '<span class="strategy-stage-tile-number">'+String(index+1).padStart(2,"0")+'</span>'+
-        '<span class="strategy-stage-tile-count">'+count+' '+(count===1?"ação":"ações")+'</span>'+
+        '<span class="strategy-stage-tile-count">'+count+' '+(count===1?"evento":"eventos")+'</span>'+
         '<span class="strategy-stage-tile-time">'+seconds.toFixed(1)+' s</span></button>';
     }).join("");
 
@@ -2140,8 +2140,8 @@
     const host=$("#stageActionList");
     if(!host)return;
     const rows=stageEventList(selectedStageIndex);
-    $("#stageEventCount").textContent=rows.length+" "+(rows.length===1?"ação":"ações");
-    $("#stageEstimate").textContent=rows.length+" "+(rows.length===1?"ação":"ações")+" · "+(stageDurations[selectedStageIndex]||0).toFixed(2)+" s estimados";
+    $("#stageEventCount").textContent=rows.length+" "+(rows.length===1?"evento":"eventos");
+    $("#stageEstimate").textContent=rows.length+" "+(rows.length===1?"evento":"eventos")+" · "+(stageDurations[selectedStageIndex]||0).toFixed(2)+" s estimados";
     if(!rows.length){
       host.innerHTML='<div class="strategy-muted">Etapa vazia. Selecione um jogador e clique no radar para adicionar a primeira ação.</div>';
       return;
