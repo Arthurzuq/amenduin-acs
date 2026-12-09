@@ -2377,7 +2377,7 @@
       const point=createPlayerWaypoint(player,target,action,stage,sequence,route,previous);
       player.points.push(point);
       recalculateStageSchedule();
-      currentStageIndex=stage;
+      selectedStageIndex=stage;
       currentTime=point.startTime;
       selectedGrenadeId=null;
       markDirty();renderBoard();
@@ -2444,7 +2444,7 @@
     grenades.push(item);
     recalculateStageSchedule();
     selectedGrenadeId=item.id;
-    currentStageIndex=stage;
+    selectedStageIndex=stage;
     currentTime=item.actionStartTime;
     markDirty();renderBoard();
     notify(meta.label+": "+trajectory.flightSeconds.toFixed(2)+" s de voo estimado"+(trajectory.highArc?" · trajetória em arco alto":"")+(trajectory.rangeLimited?" · alcance acima da estimativa":"")+".");
