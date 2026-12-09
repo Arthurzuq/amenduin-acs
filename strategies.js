@@ -2170,14 +2170,25 @@
         '<strong class="strategy-stage-action-duration">'+duration.toFixed(2)+' s</strong>'+
         '<button class="strategy-stage-action-remove" type="button" '+(canEditActiveStrategy()?"":"disabled ")+'data-remove-stage-action="'+esc(item.id||"")+'" data-kind="'+row.kind+'" data-player="'+esc(row.player?.id||"")+'" title="Remover ação">×</button></div>';
     }).join("");
-    $("[data-remove-stage-action]",host).forEach(button=>button.addEventListener("click",()=>{
+    $("[data-remove-stage-action]",host).forEach(button=>button.addEventListener("click",async()=>{
       const id=button.dataset.removeStageAction;
-      if(button.dataset.kind==="grenade") grenades=grenades.filter(item=>item.id!==id);
-      else {
+      if(button.dataset.kind==="grenade"){
+        grenades=grenades.filter(item=>item.id!==id);
+        recalculateStageSchedule();
+      }else{
         const player=players.find(item=>item.id===button.dataset.player);
-        if(player)player.points=player.points.filter(point=>point.id!==id);
+        if(!player)return;
+        const previousPoints=player.points.slice();
+        player.points=player.points.filter(point=>point.id!==id);
+        try{
+          await rebuildPlayerQueuePaths(player);
+        }catch(error){
+          player.points=previousPoints;
+          recalculateStageSchedule();
+          notify("Não foi possível remover esse ponto sem invalidar a rota: "+error.message);
+          return;
+        }
       }
-      recalculateStageSchedule();
       currentTime=getStageStart(selectedStageIndex);
       markDirty();renderBoard();
     }));
@@ -2414,11 +2425,11 @@
     if(distance<=maxBoth*.82)return "both";
     return "full";
   }
-  estimateGrenadeFlight = function(type,from,to,grid) {
+  estimateGrenadeFlight = function(type,from,to,grid,requestedOverride=null) {
     const dx=(to.x-from.x)/100*1024;
     const dy=(to.y-from.y)/100*1024;
     const worldDistance=Math.hypot(dx,dy)*(activeMap().scale||5);
-    const requested=$("#grenadeThrowMode")?.value||"auto";
+    const requested=requestedOverride||$("#grenadeThrowMode")?.value||"auto";
     let mode=chooseThrowModeV4(worldDistance,requested);
     const speeds={underhand:202.5,both:438.75,full:675,jumpthrow:675};
     let speed=speeds[mode]||675;
@@ -2571,18 +2582,29 @@
       :"Selecione uma etapa e clique no radar. O ACS calcula a rota e estima o tempo automaticamente.";
     $("#boardInstruction").textContent=text;
   }
-  function removeSelectedStageLastAction() {
+  async function removeSelectedStageLastAction() {
     const playerId=selectedPlayerId;
     if(!playerId){notify("Selecione um jogador.");return;}
     const events=playerEventsInStage(playerId,selectedStageIndex);
     const last=events.at(-1);
-    if(!last){notify("Esse jogador não tem ações nesta etapa.");return;}
-    if(last.kind==="grenade")grenades=grenades.filter(item=>item.id!==last.record.id);
-    else {
+    if(!last){notify("Esse jogador não tem acontecimentos nesta etapa.");return;}
+    if(last.kind==="grenade"){
+      grenades=grenades.filter(item=>item.id!==last.record.id);
+      recalculateStageSchedule();
+    }else{
       const player=players.find(item=>item.id===playerId);
+      const previousPoints=player.points.slice();
       player.points=player.points.filter(point=>point.id!==last.record.id);
+      try{
+        await rebuildPlayerQueuePaths(player);
+      }catch(error){
+        player.points=previousPoints;
+        recalculateStageSchedule();
+        notify("Não foi possível remover esse ponto sem invalidar a rota: "+error.message);
+        return;
+      }
     }
-    recalculateStageSchedule();currentTime=getStageStart(selectedStageIndex);
+    currentTime=getStageStart(selectedStageIndex);
     markDirty();renderBoard();
   }
   function migrateLegacyStageRoutes() {
