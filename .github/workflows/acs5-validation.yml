@@ -102,6 +102,9 @@ jobs:
           assert "currentStageIndex" not in strategy_js
           assert 'canEditActiveStrategy()?"":"disabled "' in strategy_js
           assert "rebuildPlayerQueuePaths" in strategy_js
+          assert "async function rebuildPlayerQueuePaths(player)" in strategy_js
+          assert "await rebuildPlayerQueuePaths(player)" in strategy_js
+          assert "durationSeconds=Math.max(.5,total)" in strategy_js
           assert "re-estimating saved grenade" not in strategy_js
           assert "item.from={x:Number(previousPoint.x),y:Number(previousPoint.y)}" in strategy_js
           assert "point.action=\"spawn\"" in strategy_js
