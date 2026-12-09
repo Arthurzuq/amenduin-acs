@@ -1731,7 +1731,7 @@
       const p=(currentTime-item.at)/item.flightSeconds;
       const x1=item.from.x*10,y1=item.from.y*10,x2=item.to.x*10,y2=item.to.y*10;
       const peak=Math.max(8,(item.arcHeight||8)*10);
-      const cx=(x1+x2)/2,cy=(y1+y2)/2-peak*1.25;
+      const cx=(x1+x2)/2,cy=(y1+y2)/2-(Number(item.arcHeight)||8)*20;
       const color=item.type==="molotov"?"#ff9a48":item.type==="flash"?"#dcefff":item.type==="he"?"#f6a35e":"#b9ccd8";
       return '<path d="M '+x1+' '+y1+' Q '+cx+' '+cy+' '+x2+' '+y2+'" stroke="'+color+'" stroke-width="2.6" stroke-dasharray="6 7" opacity=".9"><title>Trajetória '+GRENADE_META[item.type].label+(item.highArc?" · arco alto":"")+'</title></path>';
     }).join("");
@@ -1834,7 +1834,7 @@
         const y=item.from.y+(item.to.y-item.from.y)*p-parabolaOffset(p,item.arcHeight||8);
         const x1=px(item.from.x),y1=px(item.from.y),x2=px(item.to.x),y2=px(item.to.y);
         ctx.save();ctx.strokeStyle=item.type==="molotov"?"#ff9a48":"#c9ddeb";ctx.lineWidth=size*.0025;ctx.setLineDash([size*.006,size*.007]);
-        ctx.beginPath();ctx.moveTo(x1,y1);ctx.quadraticCurveTo((x1+x2)/2,(y1+y2)/2-size*.003*(item.arcHeight||8),x2,y2);ctx.stroke();ctx.restore();
+        ctx.beginPath();ctx.moveTo(x1,y1);ctx.quadraticCurveTo((x1+x2)/2,(y1+y2)/2-2*(Number(item.arcHeight)||8)/100*size,x2,y2);ctx.stroke();ctx.restore();
         exportDrawSprite(ctx,sheet,meta.projectile,px(x),px(y),size*.055,1);
       }else if(elapsed-flight<grenadeDuration(item)){
         const effectSize=item.type==="smoke"?.13:item.type==="molotov"?.13:item.type==="flash"?.09:.09;
