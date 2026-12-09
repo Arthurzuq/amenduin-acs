@@ -201,6 +201,8 @@
     $$("[data-remove-player]").forEach(button=>button.addEventListener("click",event=>{
       event.stopPropagation();
       players=players.filter(player=>player.id!==button.dataset.removePlayer);
+      grenades=grenades.filter(item=>item.playerId!==button.dataset.removePlayer);
+      if(selectedGrenadeId && !grenades.some(item=>item.id===selectedGrenadeId)) selectedGrenadeId=null;
       if(selectedPlayerId===button.dataset.removePlayer) selectedPlayerId=players[0]?.id||null;
       markDirty();renderPlayerList();renderBoard();
     }));
@@ -604,6 +606,7 @@
       .forEach(id => { const el=$("#"+id); if(el) el.disabled=readOnly; });
     ["addPlayerButton","undoWaypointButton","saveStrategyButton","utilityLibraryButton","saveGrenadeUtilityButton"]
       .forEach(id => { const el=$("#"+id); if(el) el.disabled=readOnly; });
+    $("[data-remove-player]").forEach(button=>{button.disabled=readOnly;});
     $("#historyButton").hidden=readOnly || !activeStrategy?.id;
     $("#saveStrategyButton").hidden=readOnly;
     $("#strategyMapBoard").classList.toggle("is-readonly",readOnly);
@@ -756,8 +759,10 @@
         const effectElapsed=elapsed-flight;
         if(effectElapsed>=grenadeDuration(item)) return;
         const size= item.type==="smoke"?112:item.type==="molotov"?112:item.type==="flash"?78:76;
+        const pulse=item.type==="smoke" ? 1+Math.sin(effectElapsed*2.2)*.035 : item.type==="molotov" ? 1+Math.sin(effectElapsed*8)*.035 : 1;
+        const opacity=item.type==="smoke" ? .84 : 1;
         html+='<div class="strategy-grenade-impact" data-grenade-type="'+item.type+'" style="left:'+item.to.x+'%;top:'+item.to.y+'%;width:'+size+'px;height:'+size+'px;'+
-          spriteBackground(meta.effect)+'" title="'+meta.label+' · efeito ativo"></div>';
+          spriteBackground(meta.effect)+'transform:translate(-50%,-50%) scale('+pulse+');opacity:'+opacity+';animation:none" title="'+meta.label+' · efeito ativo"></div>';
       }
     });
     host.innerHTML=html;
@@ -849,6 +854,15 @@
   setTime = function(value) {
     currentTime=Math.max(0,Math.min(durationSeconds,Number(value)||0));
     renderTokens();renderPaths();renderGrenadeList();updateClock();
+  };
+  playbackFrame = function(timestamp) {
+    if(!playing) return;
+    if(!lastFrame) lastFrame=timestamp;
+    currentTime=Math.min(durationSeconds,currentTime+(timestamp-lastFrame)/1000);
+    lastFrame=timestamp;
+    renderTokens();renderPaths();updateClock();
+    if(currentTime>=durationSeconds){stopPlayback();return;}
+    animationId=requestAnimationFrame(playbackFrame);
   };
 
   loadLibraryCacheOnly = async function() {
