@@ -2154,7 +2154,7 @@
         '<i class="strategy-stage-action-icon">'+icon+'</i>'+
         '<span class="strategy-stage-action-main"><b>'+esc(label)+'</b><small>'+esc(description)+'</small></span>'+
         '<strong class="strategy-stage-action-duration">'+duration.toFixed(2)+' s</strong>'+
-        ''<button class="strategy-stage-action-remove" type="button" '+(canEditActiveStrategy()?"":"disabled ")+'data-remove-stage-action="'+esc(item.id||"")+'" data-kind="'+row.kind+'" data-player="'+esc(row.player?.id||"")+'" title="Remover ação">×</button></div>';
+        '<button class="strategy-stage-action-remove" type="button" '+(canEditActiveStrategy()?"":"disabled ")+'data-remove-stage-action="'+esc(item.id||"")+'" data-kind="'+row.kind+'" data-player="'+esc(row.player?.id||"")+'" title="Remover ação">×</button></div>';
     }).join("");
     $("[data-remove-stage-action]",host).forEach(button=>button.addEventListener("click",()=>{
       const id=button.dataset.removeStageAction;
