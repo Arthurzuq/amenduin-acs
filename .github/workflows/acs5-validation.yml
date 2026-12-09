@@ -88,6 +88,15 @@ jobs:
           assert "let stageCount = 30" in strategy_js and "ROUND_LENGTH_SECONDS/30" in strategy_js
           assert 'id="roundClock"' in strategy_html and 'id="stepReadout"' in strategy_html
           assert 'id="grenadeThrowMode"' in strategy_html
+          assert 'id="stageGrid"' in strategy_html and 'id="stageActionList"' in strategy_html
+          assert 'id="durationInput" type="hidden"' in strategy_html
+          assert 'stageModel="estimated-actions"' in strategy_js
+          assert 'playerElapsedInStage' in strategy_js and 'recalculateStageSchedule' in strategy_js
+          assert 'estimateMovementSeconds' in strategy_js and 'ACTION_TIME_MODEL' in strategy_js
+          assert 'stageIndex:point.stageIndex' in strategy_js and 'sequence:point.sequence' in strategy_js
+          assert 'addNewStage' in strategy_js and 'data-stage-index' in strategy_js
+          assert 'DURAÇÃO IGUAL DE CADA ETAPA' not in strategy_html
+          assert 'Velocidade de referência: AK-47' in strategy_js and 'Velocidade de referência: faca' in strategy_js
           for radar in ["ancient","anubis","cache","dust2","inferno","mirage","nuke","nuke_lower"]:
               assert Path(f"assets/strategy/radars/de_{radar}_radar_psd.png").exists()
           assert "window.ACS_OPEN_MATCH_DETAIL(match)" in acs
