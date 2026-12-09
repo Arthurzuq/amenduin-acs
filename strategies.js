@@ -269,7 +269,7 @@
     return {x:Math.max(0,Math.min(100,(event.clientX-rect.left)/rect.width*100)),y:Math.max(0,Math.min(100,(event.clientY-rect.top)/rect.height*100))};
   }
   function addWaypoint(event) {
-    if(draggingSite) return;
+    if(draggingSite || event.target.closest("[data-site-marker]")) return;
     const player=players.find(item=>item.id===selectedPlayerId);
     if(!player){notify("Selecione um jogador antes de adicionar uma posição.");return;}
     const point=mapPointFromEvent(event);
