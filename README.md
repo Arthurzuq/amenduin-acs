@@ -171,7 +171,7 @@ O script de atualização do banco é `database/acs-strategy-lab-v2.sql`. Ele ac
 ## ACS Strategy Lab v3 — correções de gravação, round e navegação
 
 - Todos os sete radares ativos e o subsolo do Nuke são servidos localmente pelo próprio ACS. PNG e WebM não dependem mais de imagens de outro domínio para desenhar no canvas.
-- O round é dividido em 30 etapas por padrão. Cada etapa possui a mesma duração (1,5 s por padrão), pode ser percorrida individualmente ou reproduzida em sequência, e o limite é 60 etapas.
+- O round é dividido em 30 etapas por padrão. Cada etapa possui a mesma duração (3,83 s por padrão (30 etapas cobrem os 1:55 do round)), pode ser percorrida individualmente ou reproduzida em sequência, e o limite é 60 etapas.
 - O cronômetro começa em 1:55. Ao registrar uma ação **Plant da bomba**, a exibição passa para 0:40 e conta o tempo da bomba.
 - Mirage usa as coordenadas do arquivo oficial `de_mirage.txt` de `cs2-map-icons/data/radar_info`: T 87/36, CT 28/70, A 54/76 e B 23/28. Estratégias que ainda contêm exatamente os marcadores padrão antigos são migradas ao abrir; marcadores reposicionados manualmente são preservados.
 - Caminhos de movimentação são planejados com A* sobre uma máscara raster do radar, com suavização por linha de visão. Waypoints existentes sem rota são recalculados ao abrir o editor.
