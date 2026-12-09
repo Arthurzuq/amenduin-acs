@@ -81,6 +81,15 @@ jobs:
           assert 'decoy' not in strategy_html.lower()
           assert Path("database/acs-strategy-lab-v2.sql").exists()
           assert Path("assets/strategy/grenade-sprites.png").exists()
+          assert "assets/strategy/radars/de_mirage_radar_psd.png" in strategy_js
+          assert "raw.githubusercontent.com/MurkyYT/cs2-map-icons" not in strategy_js
+          assert "findWalkPath" in strategy_js and "smoothGridPath" in strategy_js
+          assert "ROUND_LENGTH_SECONDS = 115" in strategy_js and "PLANTED_BOMB_SECONDS = 40" in strategy_js
+          assert "let stageCount = 30" in strategy_js and "ROUND_LENGTH_SECONDS/30" in strategy_js
+          assert 'id="roundClock"' in strategy_html and 'id="stepReadout"' in strategy_html
+          assert 'id="grenadeThrowMode"' in strategy_html
+          for radar in ["ancient","anubis","cache","dust2","inferno","mirage","nuke","nuke_lower"]:
+              assert Path(f"assets/strategy/radars/de_{radar}_radar_psd.png").exists()
           assert "window.ACS_OPEN_MATCH_DETAIL(match)" in acs
           assert "ACS_MATCH_DETAIL_SELECT" in app
           assert Path("supabase/migrations/20261130151000_acs_tournament_bracket_v2.sql").exists()
