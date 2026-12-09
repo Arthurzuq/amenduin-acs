@@ -2582,6 +2582,68 @@
       :"Selecione uma etapa e clique no radar. O ACS calcula a rota e estima o tempo automaticamente.";
     $("#boardInstruction").textContent=text;
   }
+  async function rebuildPlayerQueuePaths(player) {
+    if(!player)return;
+    const grid=await getWalkGrid();
+    let previousPoint=null;
+    for(let stage=0;stage<stageCount;stage++){
+      let rows=playerEventsInStage(player.id,stage).sort((a,b)=>a.sequence-b.sequence);
+      if(!previousPoint && rows.length && rows[0].kind==="grenade"){
+        const first=rows[0].record;
+        const spawn={
+          id:newId(),stageIndex:stage,sequence:0,action:"spawn",
+          x:Number(first.from?.x)||0,y:Number(first.from?.y)||0,
+          travelSeconds:0,actionSeconds:0,durationSeconds:0
+        };
+        player.points.push(spawn);
+        rows.forEach((row,index)=>{
+          row.sequence=index+1;
+          row.record.sequence=index+1;
+        });
+        rows.unshift({kind:"point",player,record:spawn,sequence:0});
+      }else{
+        rows.forEach((row,index)=>{
+          row.sequence=index;
+          row.record.sequence=index;
+        });
+      }
+      for(const row of rows){
+        if(row.kind==="point"){
+          const point=row.record;
+          if(!previousPoint){
+            point.action="spawn";
+            delete point.path;
+            point.travelSeconds=0;
+            point.actionSeconds=0;
+          }else{
+            if(point.action==="spawn")point.action="move";
+            const route=findWalkPath(grid,previousPoint,point);
+            if(!route)throw new Error("Não foi possível refazer uma rota sem atravessar paredes.");
+            if(route.length>=2)point.path=route;else delete point.path;
+            point.travelSeconds=estimateMovementSeconds(route,point.action,true);
+            point.actionSeconds=stageActionExtraSeconds(point.action);
+          }
+          previousPoint=point;
+        }else{
+          if(!previousPoint)throw new Error("A granada ficou sem uma posição de arremesso.");
+          const item=row.record;
+          item.from={x:Number(previousPoint.x),y:Number(previousPoint.y)};
+          const trajectory=estimateGrenadeFlight(item.type,item.from,item.to,grid,item.throwMode||"auto");
+          item.flightSeconds=trajectory.flightSeconds;
+          item.arcHeight=trajectory.arcHeight;
+          item.throwMode=trajectory.mode;
+          item.highArc=trajectory.highArc;
+          item.rangeLimited=trajectory.rangeLimited;
+          item.worldDistance=trajectory.worldDistance;
+          item.throwSpeed=trajectory.throwSpeed;
+          item.angleDegrees=trajectory.angleDegrees;
+          item.durationSeconds=(Number(item.prepSeconds)||GRENADE_PREPARATION_SECONDS)+trajectory.flightSeconds;
+        }
+      }
+    }
+    recalculateStageSchedule();
+  }
+
   async function removeSelectedStageLastAction() {
     const playerId=selectedPlayerId;
     if(!playerId){notify("Selecione um jogador.");return;}
