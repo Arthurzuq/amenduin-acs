@@ -2021,7 +2021,7 @@
       const start=stageStarts[i]||0;
       const end=stageStarts[i+1]??start;
       if(stageDurations[i]>.0001 && time>=start-1e-6 && time<end-1e-6) return i;
-      if(time>=start-1e-6) candidate=i;
+      if(stageActionCounts[i]>0 && time>=start-1e-6) candidate=i;
     }
     return candidate;
   }
@@ -2139,7 +2139,7 @@
       if(row.kind==="grenade"){
         const meta=GRENADE_META[item.type];
         label=(meta?.label||item.type)+" · "+playerName;
-        description="Arremesso "+formatTime(item.at)+" · voo estimado "+item.flightSeconds.toFixed(2)+" s";
+        description="Arremesso "+formatTime(item.at)+" · voo "+item.flightSeconds.toFixed(2)+" s · efeito "+grenadeDuration(item).toFixed(0)+" s";
         duration=item.durationSeconds||0;
         icon=item.type==="smoke"?"S":item.type==="flash"?"F":item.type==="he"?"H":"M";
       }else{
@@ -2608,6 +2608,22 @@
     recalculateStageSchedule();
     renderStageGrid();renderStageActionList();updateClock();
   }
+
+  const handleMapChangeV4Base=handleMapChange;
+  handleMapChange = function() {
+    handleMapChangeV4Base();
+    walkGridCache.clear();
+    players.forEach(player=>player.points.forEach(point=>{
+      delete point.path;
+      delete point.travelSeconds;
+    }));
+    recalculateStageSchedule();
+    getWalkGrid().then(()=>migrateLegacyRoutes().then(()=>renderBoard())).catch(error=>{
+      console.error("ACS map route recalculation:",error);
+      notify("Mapa alterado. Não foi possível recalcular todas as rotas: "+error.message);
+    });
+  };
+
   document.addEventListener("DOMContentLoaded",initStrategyLabV4);
 
 
