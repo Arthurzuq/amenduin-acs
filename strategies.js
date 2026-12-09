@@ -461,6 +461,7 @@
 
   // Strategy Lab v2 state and grenade behavior.
   let grenades = [];
+  let renderGrenades = function() {};
   let selectedGrenadeId = null;
   let myTeams = [];
   let utilityRows = [];
@@ -762,6 +763,20 @@
     host.innerHTML=html;
   };
 
+  renderPlayerList = function() {
+    renderPlayerListV1();
+    const player=players.find(item=>item.id===selectedPlayerId);
+    const action=$("#nextAction").value;
+    if(GRENADE_META[action]) {
+      $("#boardInstruction").textContent=player
+        ? "Clique no alvo da "+GRENADE_META[action].label+". O arremesso parte da posição atual de "+player.name+" e a animação mostra o voo e o impacto."
+        : "Selecione um jogador e marque pelo menos uma posição antes de escolher o alvo da granada.";
+    } else {
+      $("#boardInstruction").textContent=player
+        ? "Clique no radar para definir a próxima posição de "+player.name+" no tempo atual."
+        : "Adicione e selecione um jogador para começar a desenhar rotas.";
+    }
+  };
   renderTokens = function() {
     renderTokensV1();
     renderGrenades();
@@ -792,7 +807,7 @@
     renderSiteMarkers();
     renderPaths();
     renderTokens();
-    renderPlayerListV1();
+    renderPlayerList();
     renderGrenadeList();
     updateClock();
     applyReadOnlyUI();
@@ -1151,9 +1166,9 @@
     $("#saveGrenadeUtilityButton").addEventListener("click",()=>{
       if(!selectedGrenadeId) {notify("Selecione um arremesso na lista de granadas.");return;}
       const item=grenades.find(row=>row.id===selectedGrenadeId);
+      openUtilityLibrary();
       $("#utilityTitle").value=item?GRENADE_META[item.type].label+" — "+activeStrategy.map_name:"";
       $("#utilityDescription").value="";
-      openUtilityLibrary();
       $("#utilityTitle").focus();
     });
     $("[data-close-utility]").forEach(button=>button.addEventListener("click",()=>$("#utilityLibraryModal").hidden=true));
@@ -1173,9 +1188,6 @@
         : "Selecione um jogador e clique no radar para inserir o próximo ponto de movimentação.";
     });
     $("#durationInput").addEventListener("change",()=>{if(canEditActiveStrategy())markDirty();});
-    $("#strategyMapBoard").addEventListener("click",event=>{
-      if(!canEditActiveStrategy()) return;
-    });
     supabase.auth.onAuthStateChange((_event,session)=>{
       currentUser=session?.user||null;
       if(currentUser) loadMyTeams();
