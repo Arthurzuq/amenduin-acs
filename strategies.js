@@ -1225,7 +1225,7 @@
   const ROUND_LENGTH_SECONDS = 115;
   const PLANTED_BOMB_SECONDS = 40;
   let stageCount = 30;
-  let stageDurationSeconds = 1.5;
+  let stageDurationSeconds = 3.83;
   let roundPlantTime = null;
 
   function closePoint(a,b,epsilon=.25) {
@@ -1253,7 +1253,7 @@
       });
     });
     stageCount=Math.max(1,Math.min(MAX_STEPS,Math.round(Number(source.stageCount)||30)));
-    stageDurationSeconds=Math.max(.5,Math.min(4,Number(source.stageDurationSeconds)||1.5));
+    stageDurationSeconds=Math.max(.5,Math.min(6,Number(source.stageDurationSeconds)||3.83));
     durationSeconds=stageCount*stageDurationSeconds;
     currentTime=0;
     roundPlantTime=null;
@@ -1553,7 +1553,7 @@
     renderTokens();renderPaths();renderGrenadeList();updateClock();
   };
   updateDuration = function() {
-    const next=Math.max(.5,Math.min(4,Number($("#durationInput").value)||stageDurationSeconds));
+    const next=Math.max(.5,Math.min(6,Number($("#durationInput").value)||stageDurationSeconds));
     const currentStage=getStageIndex(currentTime);
     stageDurationSeconds=next;
     durationSeconds=stageCount*stageDurationSeconds;
