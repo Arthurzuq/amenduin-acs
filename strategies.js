@@ -604,7 +604,7 @@
     const readOnly = !canEditActiveStrategy();
     ["editorTitle","editorMap","editorSide","editorDescription","sharedTeamSelect","newPlayerName","newPlayerSide","nextAction","grenadeThrowMode","durationInput"]
       .forEach(id => { const el=$("#"+id); if(el) el.disabled=readOnly; });
-    ["addPlayerButton","undoWaypointButton","saveStrategyButton","utilityLibraryButton","saveGrenadeUtilityButton"]
+    ["addPlayerButton","undoWaypointButton","saveStrategyButton","utilityLibraryButton","saveGrenadeUtilityButton","addStepButton"]
       .forEach(id => { const el=$("#"+id); if(el) el.disabled=readOnly; });
     $("[data-remove-player]").forEach(button=>{button.disabled=readOnly;});
     $("#historyButton").hidden=readOnly || !activeStrategy?.id;
@@ -2154,7 +2154,7 @@
         '<i class="strategy-stage-action-icon">'+icon+'</i>'+
         '<span class="strategy-stage-action-main"><b>'+esc(label)+'</b><small>'+esc(description)+'</small></span>'+
         '<strong class="strategy-stage-action-duration">'+duration.toFixed(2)+' s</strong>'+
-        '<button class="strategy-stage-action-remove" type="button" data-remove-stage-action="'+esc(item.id||"")+'" data-kind="'+row.kind+'" data-player="'+esc(row.player?.id||"")+'" title="Remover ação">×</button></div>';
+        ''<button class="strategy-stage-action-remove" type="button" '+(canEditActiveStrategy()?"":"disabled ")+'data-remove-stage-action="'+esc(item.id||"")+'" data-kind="'+row.kind+'" data-player="'+esc(row.player?.id||"")+'" title="Remover ação">×</button></div>';
     }).join("");
     $("[data-remove-stage-action]",host).forEach(button=>button.addEventListener("click",()=>{
       const id=button.dataset.removeStageAction;
@@ -2520,6 +2520,7 @@
     recalculateStageSchedule();renderBoard();
   };
   function addNewStage() {
+    if(!canEditActiveStrategy()){notify("Somente o proprietário pode alterar esta estratégia compartilhada.");return;}
     if(stageCount>=MAX_STEPS){notify("O limite é de "+MAX_STEPS+" etapas por estratégia.");return;}
     stageCount++;
     recalculateStageSchedule();
