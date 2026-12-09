@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="styles.css?v=acs-strategy-lab-1">
-  <link rel="stylesheet" href="strategies.css?v=acs-strategy-lab-2">
+  <link rel="stylesheet" href="strategies.css?v=acs-strategy-lab-3">
 </head>
 <body class="strategy-body">
   <div class="strategy-shell">
@@ -76,7 +76,8 @@
           </section>
           <section class="strategy-tool-section">
             <div class="strategy-section-heading"><div><span class="eyebrow">03 / WAYPOINT</span><h2>ROTA DO JOGADOR</h2></div></div>
-            <label class="strategy-field">AÇÃO AO CLICAR NO MAPA<select id="nextAction"><option value="move">Movimentação do jogador</option><option value="run">Corrida do jogador</option><option value="hold">Segurar posição</option><option value="plant">Plant</option><option value="smoke">Arremessar Smoke</option><option value="flash">Arremessar Flashbang</option><option value="he">Arremessar HE</option><option value="molotov">Arremessar Molotov</option></select></label>
+            <label class="strategy-field">AÇÃO AO CLICAR NO MAPA<select id="nextAction"><option value="move">Movimentação do jogador</option><option value="run">Corrida do jogador</option><option value="hold">Segurar posição</option><option value="plant">Plant da bomba</option><option value="smoke">Arremessar Smoke</option><option value="flash">Arremessar Flashbang</option><option value="he">Arremessar HE</option><option value="molotov">Arremessar Molotov</option></select></label>
+            <label class="strategy-field">TIPO DE ARREMESSO<select id="grenadeThrowMode"><option value="auto">Automático — estimar melhor parábola</option><option value="full">Forte — clique esquerdo</option><option value="both">Médio — dois botões</option><option value="underhand">Fraco — clique direito</option><option value="jumpthrow">Jumpthrow</option></select></label>
             <p class="strategy-help" id="boardInstruction">Selecione um jogador e clique no mapa para inserir a posição dele no tempo atual.</p>
             <button class="strategy-btn strategy-btn-quiet strategy-full" id="undoWaypointButton" type="button">↶ REMOVER ÚLTIMO PONTO</button>
             <div class="strategy-section-heading strategy-grenade-heading"><div><span class="eyebrow">04 / UTILITY EVENTS</span><h2>GRANADAS NO ROUND</h2></div><span id="grenadeCount">0</span></div>
@@ -104,15 +105,22 @@
           <div class="strategy-map-instruction-bar"><span class="strategy-click-dot"></span><span id="selectedPlayerLabel">Nenhum jogador selecionado</span><span class="strategy-divider-dot">·</span><span>clique no radar para adicionar um ponto de rota</span></div>
           <section class="strategy-timeline">
             <div class="strategy-timeline-head">
-              <div><span class="eyebrow">04 / ROUND TIMELINE</span><h2>ANIMAÇÃO DA EXECUÇÃO</h2></div>
+              <div><span class="eyebrow">04 / ROUND TIMELINE</span><h2>EXECUÇÃO POR ETAPAS</h2></div>
               <div class="strategy-playback-controls">
                 <button class="strategy-icon-btn" type="button" id="rewindButton" title="Voltar ao início">↤</button>
+                <button class="strategy-icon-btn" type="button" id="prevStepButton" title="Etapa anterior">‹</button>
                 <button class="strategy-play-btn" type="button" id="playButton" title="Reproduzir">▶</button>
+                <button class="strategy-icon-btn" type="button" id="nextStepButton" title="Próxima etapa">›</button>
                 <button class="strategy-icon-btn" type="button" id="endButton" title="Ir ao final">↦</button>
               </div>
             </div>
-            <div class="strategy-time-row"><input id="timelineRange" type="range" min="0" max="30" value="0" step="0.25"><strong id="timelineClock">00:00.0</strong></div>
-            <div class="strategy-duration-row"><label class="strategy-field">DURAÇÃO DO ROUND (SEGUNDOS)<input id="durationInput" type="number" min="5" max="180" value="30"></label><span>As posições intermediárias, arcos das granadas e efeitos são reproduzidos em tempo real.</span></div>
+            <div class="strategy-round-status">
+              <div class="strategy-round-clock"><span id="roundClockLabel">ROUND</span><strong id="roundClock">1:55</strong></div>
+              <div class="strategy-step-clock"><span id="stepReadout">ETAPA 01 / 30</span><small>Uma etapa avança para a próxima em tempo uniforme.</small></div>
+              <button class="strategy-btn strategy-btn-secondary" type="button" id="addStepButton">＋ ADICIONAR ETAPA</button>
+            </div>
+            <div class="strategy-time-row"><input id="timelineRange" type="range" min="0" max="30" value="0" step="1"><strong id="timelineClock">ETAPA 00</strong></div>
+            <div class="strategy-duration-row"><label class="strategy-field">DURAÇÃO IGUAL DE CADA ETAPA (SEGUNDOS)<input id="durationInput" type="number" min="0.5" max="6" step="any" value="3.8333333333"></label><span>O round começa em 1:55. Ao executar Plant, o relógio muda para 0:40 e passa a contar o tempo da bomba.</span></div>
           </section>
         </section>
       </div>
@@ -176,6 +184,6 @@
   <div class="strategy-toast" id="strategyToast" role="status" aria-live="polite"></div>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="supabase-config.js"></script>
-  <script src="strategies.js?v=acs-strategy-lab-2"></script>
+  <script src="strategies.js?v=acs-strategy-lab-3"></script>
 </body>
 </html>

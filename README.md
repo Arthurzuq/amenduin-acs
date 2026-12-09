@@ -166,3 +166,14 @@ No projeto Supabase ACS conectado, a tabela e as políticas foram criadas e veri
 - **Exportação:** exporte o quadro atual como PNG ou a reprodução inteira como vídeo WebM (quando o navegador oferecer MediaRecorder).
 
 O script de atualização do banco é `database/acs-strategy-lab-v2.sql`. Ele acrescenta compartilhamento, histórico e lineups privados; execute-o após `database/acs-strategy-library.sql` em um projeto novo. No projeto Supabase ACS conectado, as alterações já foram aplicadas e verificadas. Os assets PNG dos projéteis e efeitos ficam em `assets/strategy/grenade-sprites.png`.
+
+
+## ACS Strategy Lab v3 — correções de gravação, round e navegação
+
+- Todos os sete radares ativos e o subsolo do Nuke são servidos localmente pelo próprio ACS. PNG e WebM não dependem mais de imagens de outro domínio para desenhar no canvas.
+- O round é dividido em 30 etapas por padrão. Cada etapa possui a mesma duração (3,833 s por padrão; 30 etapas cobrem os 1:55 do round), pode ser percorrida individualmente ou reproduzida em sequência, e o limite é 60 etapas.
+- O cronômetro começa em 1:55. Ao registrar uma ação **Plant da bomba**, a exibição passa para 0:40 e conta o tempo da bomba.
+- Mirage usa as coordenadas do arquivo oficial `de_mirage.txt` de `cs2-map-icons/data/radar_info`: T 87/36, CT 28/70, A 54/76 e B 23/28. Estratégias que ainda contêm exatamente os marcadores padrão antigos são migradas ao abrir; marcadores reposicionados manualmente são preservados.
+- Caminhos de movimentação são planejados com A* sobre uma máscara raster do radar, com suavização por linha de visão. Waypoints existentes sem rota são recalculados ao abrir o editor.
+- O tempo de voo das granadas é uma estimativa visual baseada em distância do radar, escala do mapa, potência de arremesso e obstáculos 2D. Quando a linha direta cruza uma área não caminhável, a visualização usa um arco mais alto; isso não é uma simulação exata da física/colisão do motor CS2.
+- O salvamento consulta a sessão Supabase atual, grava explicitamente o proprietário, limita atualizações ao proprietário e exibe código, detalhes e dica do PostgREST quando houver erro.
