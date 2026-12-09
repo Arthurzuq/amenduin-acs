@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="styles.css?v=acs-strategy-lab-1">
-  <link rel="stylesheet" href="strategies.css?v=acs-strategy-lab-3">
+  <link rel="stylesheet" href="strategies.css?v=acs-strategy-lab-4">
 </head>
 <body class="strategy-body">
   <div class="strategy-shell">
@@ -116,11 +116,19 @@
             </div>
             <div class="strategy-round-status">
               <div class="strategy-round-clock"><span id="roundClockLabel">ROUND</span><strong id="roundClock">1:55</strong></div>
-              <div class="strategy-step-clock"><span id="stepReadout">ETAPA 01 / 30</span><small>Uma etapa avança para a próxima em tempo uniforme.</small></div>
-              <button class="strategy-btn strategy-btn-secondary" type="button" id="addStepButton">＋ ADICIONAR ETAPA</button>
+              <div class="strategy-step-clock"><span id="stepReadout">ETAPA 01 / 30</span><small id="stageEstimate">0 ações · tempo ainda não estimado</small></div>
+              <button class="strategy-btn strategy-btn-secondary" type="button" id="addStepButton">＋ NOVA ETAPA</button>
             </div>
-            <div class="strategy-time-row"><input id="timelineRange" type="range" min="0" max="30" value="0" step="1"><strong id="timelineClock">ETAPA 00</strong></div>
-            <div class="strategy-duration-row"><label class="strategy-field">DURAÇÃO IGUAL DE CADA ETAPA (SEGUNDOS)<input id="durationInput" type="number" min="0.5" max="6" step="any" value="3.8333333333"></label><span>O round começa em 1:55. Ao executar Plant, o relógio muda para 0:40 e passa a contar o tempo da bomba.</span></div>
+            <div class="strategy-stage-grid-wrap">
+              <div class="strategy-stage-grid-head"><b>SELECIONE UMA ETAPA</b><span id="timelineClock">TEMPO ESTIMADO: 00:00.0</span></div>
+              <div id="stageGrid" class="strategy-stage-grid" role="group" aria-label="Etapas da estratégia"></div>
+            </div>
+            <div class="strategy-stage-events">
+              <div class="strategy-stage-events-head"><b>ACONTECIMENTOS DA ETAPA</b><span id="stageEventCount">0 ações</span></div>
+              <div id="stageActionList" class="strategy-stage-action-list"><div class="strategy-muted">Selecione uma etapa e adicione movimentos ou granadas no radar.</div></div>
+            </div>
+            <input id="timelineRange" type="range" min="0" max="30" value="0" step="1" hidden aria-hidden="true">
+            <input id="durationInput" type="hidden" value="0">
           </section>
         </section>
       </div>
@@ -184,6 +192,6 @@
   <div class="strategy-toast" id="strategyToast" role="status" aria-live="polite"></div>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="supabase-config.js"></script>
-  <script src="strategies.js?v=acs-strategy-lab-3"></script>
+  <script src="strategies.js?v=acs-strategy-lab-4"></script>
 </body>
 </html>
