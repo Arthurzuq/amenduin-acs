@@ -1912,8 +1912,8 @@
     }
   };
   async function initStrategyLabV3() {
-    $("#prevStepButton").addEventListener("click",()=>{stopPlayback();setStage(getStageIndex(currentTime)-1);});
-    $("#nextStepButton").addEventListener("click",()=>{stopPlayback();setStage(getStageIndex(currentTime)+1);});
+    $("#prevStepButton").addEventListener("click",()=>{stopPlayback();setStage(selectedStageIndex-1);});
+    $("#nextStepButton").addEventListener("click",()=>{stopPlayback();setStage(selectedStageIndex+1);});
     // The v4 action-stage initializer owns the add-stage control.
     $("#grenadeThrowMode").addEventListener("change",markDirty);
     $("#durationInput").value=String(stageDurationSeconds);
@@ -2119,10 +2119,7 @@
         '<span class="strategy-stage-tile-count">'+count+' '+(count===1?"ação":"ações")+'</span>'+
         '<span class="strategy-stage-tile-time">'+seconds.toFixed(1)+' s</span></button>';
     }).join("");
-    $("[data-stage-index]",host).forEach(button=>button.addEventListener("click",()=>{
-      stopPlayback();
-      setStage(Number(button.dataset.stageIndex));
-    }));
+
     lastRenderedStage=active;
   }
   function renderStageActionList() {
@@ -2578,6 +2575,15 @@
   const migrateLegacyRoutesV4Base=migrateLegacyRoutes;
   migrateLegacyRoutes = async function() {
     await migrateLegacyRoutesV4Base();
+    players.forEach(player=>{
+      player.points.sort((a,b)=>pointStage(a)-pointStage(b)||pointSequence(a)-pointSequence(b));
+      player.points.forEach(point=>{
+        const previous=lastPlayerPointBefore(player,pointStage(point),pointSequence(point));
+        if(previous && Array.isArray(point.path) && point.path.length>=2) {
+          point.travelSeconds=estimateMovementSeconds(point.path,point.action,true);
+        }
+      });
+    });
     recalculateStageSchedule();
   };
   openEditor = function() {
