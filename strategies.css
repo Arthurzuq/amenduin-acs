@@ -82,7 +82,6 @@
 .strategy-player-token span{position:absolute;top:31px;left:50%;transform:translateX(-50%);font-size:7px;line-height:1.2;color:#fff;background:#101a27e8;padding:3px 5px;border-radius:3px;max-width:95px;overflow:hidden;text-overflow:ellipsis}
 .strategy-player-token.is-t{clip-path:polygon(50% 0,94% 25%,94% 75%,50% 100%,6% 75%,6% 25%)}
 .strategy-player-token.is-ct{border-radius:50%}
-.strategy-map-watermark{position:absolute;bottom:8px;right:10px;color:#a6bacd66;font-size:6px;letter-spacing:.2em;pointer-events:none}
 .strategy-map-instruction-bar{display:flex;align-items:center;gap:8px;min-height:36px;padding:0 14px;background:#121d2a;color:#8ea1b8;font-size:8px}
 .strategy-click-dot{width:7px;height:7px;border-radius:50%;background:#8bc5ff}.strategy-divider-dot{color:#41556b}
 .strategy-timeline{padding:15px 16px 16px;border-top:1px solid #29394b}
