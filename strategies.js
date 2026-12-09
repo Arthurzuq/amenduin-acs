@@ -12,7 +12,7 @@
     {name:"Nuke",id:"de_nuke",scale:7,radar:"assets/strategy/radars/de_nuke_radar_psd.png",lowerRadar:"assets/strategy/radars/de_nuke_lower_radar_psd.png"}
   ];
   const COLORS = ["#f0c66a","#73b7ee","#e98c83","#8acb9f","#c59ae8","#f19bbf","#a9c6d8","#d1d77c","#e6a37b","#8ed1cf"];
-  const ACTION_LABELS = {move:"Movimentação",run:"Corrida",hold:"Segurar posição",smoke:"Smoke",flash:"Flashbang",molotov:"Molotov / Incendiária",he:"Granada HE",plant:"Plant"};
+  const ACTION_LABELS = {spawn:"Posição inicial",move:"Movimentação",run:"Corrida",hold:"Segurar posição",smoke:"Smoke",flash:"Flashbang",molotov:"Molotov / Incendiária",he:"Granada HE",plant:"Plant"};
   const DEFAULT_SITES = {
     "Ancient":{T:{x:48.5,y:87},CT:{x:51,y:17},A:{x:31,y:25},B:{x:80,y:40}},
     "Anubis":{T:{x:58,y:93},CT:{x:61,y:22},A:{x:22,y:29},B:{x:78,y:30}},
@@ -489,7 +489,7 @@
       t: Math.max(0, Number(point.t) || 0),
       x: Math.max(0, Math.min(100, Number(point.x) || 0)),
       y: Math.max(0, Math.min(100, Number(point.y) || 0)),
-      action: ["move","run","hold","plant"].includes(point.action) ? point.action : "move"
+      action: ["spawn","move","run","hold","plant"].includes(point.action) ? point.action : "move"
     };
   }
   readPayload = function(payload) {
@@ -604,7 +604,7 @@
     const readOnly = !canEditActiveStrategy();
     ["editorTitle","editorMap","editorSide","editorDescription","sharedTeamSelect","newPlayerName","newPlayerSide","nextAction","grenadeThrowMode","durationInput"]
       .forEach(id => { const el=$("#"+id); if(el) el.disabled=readOnly; });
-    ["addPlayerButton","undoWaypointButton","saveStrategyButton","utilityLibraryButton","saveGrenadeUtilityButton"]
+    ["addPlayerButton","undoWaypointButton","saveStrategyButton","utilityLibraryButton","saveGrenadeUtilityButton","addStepButton"]
       .forEach(id => { const el=$("#"+id); if(el) el.disabled=readOnly; });
     $("[data-remove-player]").forEach(button=>{button.disabled=readOnly;});
     $("#historyButton").hidden=readOnly || !activeStrategy?.id;
@@ -1912,20 +1912,827 @@
     }
   };
   async function initStrategyLabV3() {
-    $("#prevStepButton").addEventListener("click",()=>{stopPlayback();setStage(getStageIndex(currentTime)-1);});
-    $("#nextStepButton").addEventListener("click",()=>{stopPlayback();setStage(getStageIndex(currentTime)+1);});
-    $("#addStepButton").addEventListener("click",()=>{
-      if(stageCount>=MAX_STEPS){notify("O limite é de "+MAX_STEPS+" etapas por estratégia.");return;}
-      stageCount++;durationSeconds=stageCount*stageDurationSeconds;
-      $("#timelineRange").max=String(stageCount-1);
-      markDirty();updateClock();
-      notify("Etapa "+stageCount+" adicionada.");
-    });
+    $("#prevStepButton").addEventListener("click",()=>{stopPlayback();setStage(selectedStageIndex-1);});
+    $("#nextStepButton").addEventListener("click",()=>{stopPlayback();setStage(selectedStageIndex+1);});
+    // The v4 action-stage initializer owns the add-stage control.
     $("#grenadeThrowMode").addEventListener("change",markDirty);
     $("#durationInput").value=String(stageDurationSeconds);
     $("#timelineRange").min="0";$("#timelineRange").max=String(stageCount-1);$("#timelineRange").step="1";
     supabase.auth.onAuthStateChange((_event,session)=>{currentUser=session?.user||null;});
   }
   document.addEventListener("DOMContentLoaded",initStrategyLabV3);
+
+  // Strategy Lab v4 — actions determine stage and round duration.
+  const readPayloadV4Base = readPayload;
+  const payloadSnapshotV4Base = payloadSnapshot;
+  const openEditorV4Base = openEditor;
+  const addWaypointV4Base = addWaypoint;
+  const renderBoardV4Base = renderBoard;
+  const addGrenadeEventV4Base = addGrenadeEvent;
+  const applyUtilityV4Base = applyUtility;
+  const updateClockV4Base = updateClock;
+  const getPositionAtV4Base = getPositionAt;
+  let selectedStageIndex = 0;
+  let stageStarts = [0];
+  let stageDurations = [];
+  let stageActionCounts = [];
+  let lastRenderedStage = -1;
+  let stageScheduleReady = false;
+
+  const ACTION_TIME_MODEL = {
+    spawn: {speed:215, wait:0, label:"Posição inicial", hint:"Ponto inicial do jogador; não consome tempo de movimentação"},
+    move: {speed:215, wait:0, label:"Movimentação (rifle)", hint:"Velocidade de referência: AK-47"},
+    run: {speed:250, wait:0, label:"Corrida (faca)", hint:"Velocidade de referência: faca"},
+    hold: {speed:215, wait:2, label:"Parada / segurar posição", hint:"Deslocamento + 2 s parado"},
+    plant: {speed:215, wait:3.2, label:"Plant da bomba", hint:"Deslocamento + 3,2 s de plant"}
+  };
+  const GRENADE_PREPARATION_SECONDS = .25;
+
+  function clampNumber(value,min,max,fallback=min) {
+    const n=Number(value);
+    return Number.isFinite(n)?Math.max(min,Math.min(max,n)):fallback;
+  }
+  function pointStage(point) {
+    return clampNumber(point.stageIndex,0,MAX_STEPS-1,0)|0;
+  }
+  function pointSequence(point) {
+    return clampNumber(point.sequence,0,9999,0)|0;
+  }
+  function stageEventList(stage,playerId=null) {
+    const rows=[];
+    players.forEach(player=>{
+      if(playerId && player.id!==playerId)return;
+      player.points.forEach(point=>{
+        if(pointStage(point)===stage) rows.push({kind:"point",player,record:point,sequence:pointSequence(point)});
+      });
+    });
+    grenades.forEach(item=>{
+      if(pointStage(item)===stage && (!playerId || item.playerId===playerId)) {
+        rows.push({kind:"grenade",player:players.find(player=>player.id===item.playerId),record:item,sequence:pointSequence(item)});
+      }
+    });
+    return rows.sort((a,b)=>a.sequence-b.sequence);
+  }
+  function playerEventsInStage(playerId,stage) {
+    return stageEventList(stage,playerId);
+  }
+  function nextSequenceForPlayer(playerId,stage) {
+    const events=playerEventsInStage(playerId,stage);
+    return events.reduce((max,row)=>Math.max(max,row.sequence),-1)+1;
+  }
+  function nextSequenceForPlayerStage(playerId,stage) {
+    return nextSequenceForPlayer(playerId,stage);
+  }
+  function lastPlayerPointBefore(player,stage,sequence=Infinity) {
+    return player.points
+      .filter(point=>pointStage(point)<stage || (pointStage(point)===stage && pointSequence(point)<sequence))
+      .sort((a,b)=>pointStage(a)-pointStage(b) || pointSequence(a)-pointSequence(b))
+      .at(-1)||null;
+  }
+  function playerElapsedInStage(playerId,stage) {
+    return playerEventsInStage(playerId,stage).reduce((total,row)=>total+Math.max(0,Number(row.record.durationSeconds)||0),0);
+  }
+  function routeDistanceWorld(route) {
+    if(!Array.isArray(route)||route.length<2)return 0;
+    const scale=activeMap().scale||5;
+    let distance=0;
+    for(let i=1;i<route.length;i++){
+      distance+=Math.hypot(route[i].x-route[i-1].x,route[i].y-route[i-1].y)*(1024/100)*scale;
+    }
+    return distance;
+  }
+  function estimateMovementSeconds(route,action,hasOrigin=true) {
+    if(!hasOrigin)return 0;
+    const config=ACTION_TIME_MODEL[action]||ACTION_TIME_MODEL.move;
+    const worldDistance=routeDistanceWorld(route);
+    return worldDistance<.01?0:worldDistance/config.speed;
+  }
+  function stageActionExtraSeconds(action) {
+    return ACTION_TIME_MODEL[action]?.wait||0;
+  }
+  function getStageStart(index) {
+    return stageStarts[clampNumber(index,0,stageCount,0)|0]||0;
+  }
+  function getPlayerActionQueueStart(playerId,stage) {
+    return getStageStart(stage)+playerElapsedInStage(playerId,stage);
+  }
+  function findStageForTimelineTime(time) {
+    let candidate=0;
+    for(let i=0;i<stageCount;i++){
+      const start=stageStarts[i]||0;
+      const end=stageStarts[i+1]??start;
+      if(stageDurations[i]>.0001 && time>=start-1e-6 && time<end-1e-6) return i;
+      if(stageActionCounts[i]>0 && time>=start-1e-6) candidate=i;
+    }
+    return candidate;
+  }
+  function recalculateStageSchedule() {
+    stageStarts=new Array(stageCount+1).fill(0);
+    stageDurations=new Array(stageCount).fill(0);
+    stageActionCounts=new Array(stageCount).fill(0);
+    players.forEach(player=>{
+      player.points.forEach(point=>{
+        point.stageIndex=clampNumber(point.stageIndex,0,MAX_STEPS-1,0)|0;
+        point.sequence=clampNumber(point.sequence,0,9999,0)|0;
+      });
+      player.points.sort((a,b)=>pointStage(a)-pointStage(b)||pointSequence(a)-pointSequence(b));
+      player.points.forEach((point,index)=>{
+        if(index===0){
+          point.action="spawn";
+          delete point.path;
+          point.travelSeconds=0;
+          point.actionSeconds=0;
+        }else if(point.action==="spawn"){
+          point.action="move";
+          delete point.travelSeconds;
+          delete point.actionSeconds;
+        }
+      });
+    });
+    grenades.forEach(item=>{
+      item.stageIndex=clampNumber(item.stageIndex,0,MAX_STEPS-1,0)|0;
+      item.sequence=clampNumber(item.sequence,0,9999,0)|0;
+    });
+    for(let stage=0;stage<stageCount;stage++){
+      let longestPlayerQueue=0;
+      players.forEach(player=>{
+        const events=playerEventsInStage(player.id,stage);
+        let elapsed=0;
+        let previousPoint=player.points.filter(point=>pointStage(point)<stage).sort((a,b)=>pointStage(a)-pointStage(b)||pointSequence(a)-pointSequence(b)).at(-1)||null;
+        events.forEach(row=>{
+          const item=row.record;
+          stageActionCounts[stage]++;
+          if(row.kind==="point"){
+            const route=Array.isArray(item.path)&&item.path.length>=2
+              ? item.path
+              : previousPoint?[previousPoint,item]:[];
+            if(!Number.isFinite(Number(item.travelSeconds))){
+              item.travelSeconds=estimateMovementSeconds(route,item.action,!!previousPoint);
+            }
+            item.travelSeconds=clampNumber(item.travelSeconds,0,120,0);
+            if(!Number.isFinite(Number(item.actionSeconds))){
+              item.actionSeconds=stageActionExtraSeconds(item.action);
+            }
+            item.actionSeconds=clampNumber(item.actionSeconds,0,30,0);
+            item.durationSeconds=item.travelSeconds+item.actionSeconds;
+            item.startTime=stageStarts[stage]+elapsed;
+            item.arrivalTime=item.startTime+item.travelSeconds;
+            item.t=item.arrivalTime+item.actionSeconds;
+            elapsed+=item.durationSeconds;
+            previousPoint=item;
+          }else{
+            item.prepSeconds=clampNumber(item.prepSeconds,0,2,GRENADE_PREPARATION_SECONDS);
+            item.flightSeconds=clampNumber(item.flightSeconds,.25,4,.9);
+            item.durationSeconds=item.prepSeconds+item.flightSeconds;
+            item.actionStartTime=stageStarts[stage]+elapsed;
+            item.at=item.actionStartTime+item.prepSeconds;
+            elapsed+=item.durationSeconds;
+          }
+        });
+        longestPlayerQueue=Math.max(longestPlayerQueue,elapsed);
+      });
+      stageDurations[stage]=longestPlayerQueue;
+      stageStarts[stage+1]=stageStarts[stage]+longestPlayerQueue;
+    }
+    let total=stageStarts[stageCount]||0;
+    grenades.forEach(item=>{
+      total=Math.max(total,item.at+item.flightSeconds+grenadeDuration(item));
+    });
+    const plantAt=findPlantTime();
+    if(plantAt!==null) total=Math.max(total,plantAt+PLANTED_BOMB_SECONDS);
+    durationSeconds=Math.max(.5,total);
+    stageDurationSeconds=ROUND_LENGTH_SECONDS/Math.max(1,stageCount);
+    stageScheduleReady=true;
+    lastRenderedStage=-1;
+    return durationSeconds;
+  }
+  function findPlantTimeV4() {
+    let found=null;
+    players.forEach(player=>player.points.forEach(point=>{
+      if(point.action==="plant" && (found===null || point.t<found)) found=point.t;
+    }));
+    return found;
+  }
+  findPlantTime = findPlantTimeV4;
+
+  function renderStageGrid() {
+    const host=$("#stageGrid");
+    if(!host)return;
+    const active=playing?findStageForTimelineTime(currentTime):selectedStageIndex;
+    host.innerHTML=Array.from({length:stageCount},(_,index)=>{
+      const count=stageActionCounts[index]||0;
+      const seconds=stageDurations[index]||0;
+      const classes=[
+        "strategy-stage-tile",
+        index===selectedStageIndex?"is-selected":"",
+        index===active?"is-active":"",
+        count?"has-events":"is-empty"
+      ].filter(Boolean).join(" ");
+      return '<button class="'+classes+'" type="button" data-stage-index="'+index+'" aria-pressed="'+(index===selectedStageIndex)+'" title="Etapa '+(index+1)+' · '+count+' eventos · '+seconds.toFixed(2)+' segundos">'+
+        '<span class="strategy-stage-tile-number">'+String(index+1).padStart(2,"0")+'</span>'+
+        '<span class="strategy-stage-tile-count">'+count+' '+(count===1?"evento":"eventos")+'</span>'+
+        '<span class="strategy-stage-tile-time">'+seconds.toFixed(1)+' s</span></button>';
+    }).join("");
+
+    lastRenderedStage=active;
+  }
+  function renderStageActionList() {
+    const host=$("#stageActionList");
+    if(!host)return;
+    const rows=stageEventList(selectedStageIndex);
+    $("#stageEventCount").textContent=rows.length+" "+(rows.length===1?"evento":"eventos");
+    $("#stageEstimate").textContent=rows.length+" "+(rows.length===1?"evento":"eventos")+" · "+(stageDurations[selectedStageIndex]||0).toFixed(2)+" s estimados";
+    if(!rows.length){
+      host.innerHTML='<div class="strategy-muted">Etapa vazia. Selecione um jogador e clique no radar para adicionar a primeira ação.</div>';
+      return;
+    }
+    host.innerHTML=rows.map(row=>{
+      const item=row.record;
+      const playerName=row.player?.name||"Jogador removido";
+      let label,description,duration,icon;
+      if(row.kind==="grenade"){
+        const meta=GRENADE_META[item.type];
+        label=(meta?.label||item.type)+" · "+playerName;
+        description="Arremesso "+formatTime(item.at)+" · voo "+item.flightSeconds.toFixed(2)+" s · efeito "+grenadeDuration(item).toFixed(0)+" s";
+        duration=item.durationSeconds||0;
+        icon=item.type==="smoke"?"S":item.type==="flash"?"F":item.type==="he"?"H":"M";
+      }else{
+        const action=ACTION_TIME_MODEL[item.action]||ACTION_TIME_MODEL.move;
+        label=action.label+" · "+playerName;
+        description="Início "+formatTime(item.startTime||0)+" · deslocamento "+(item.travelSeconds||0).toFixed(2)+" s"+
+          (item.actionSeconds? " · ação "+item.actionSeconds.toFixed(1)+" s":"");
+        duration=item.durationSeconds||0;
+        icon=item.action==="spawn"?"S":item.action==="plant"?"P":item.action==="hold"?"H":item.action==="run"?"R":"M";
+      }
+      return '<div class="strategy-stage-action">'+
+        '<i class="strategy-stage-action-icon">'+icon+'</i>'+
+        '<span class="strategy-stage-action-main"><b>'+esc(label)+'</b><small>'+esc(description)+'</small></span>'+
+        '<strong class="strategy-stage-action-duration">'+duration.toFixed(2)+' s</strong>'+
+        '<button class="strategy-stage-action-remove" type="button" '+(canEditActiveStrategy()?"":"disabled ")+'data-remove-stage-action="'+esc(item.id||"")+'" data-kind="'+row.kind+'" data-player="'+esc(row.player?.id||"")+'" title="Remover ação">×</button></div>';
+    }).join("");
+    $("[data-remove-stage-action]",host).forEach(button=>button.addEventListener("click",async()=>{
+      const id=button.dataset.removeStageAction;
+      if(button.dataset.kind==="grenade"){
+        grenades=grenades.filter(item=>item.id!==id);
+        recalculateStageSchedule();
+      }else{
+        const player=players.find(item=>item.id===button.dataset.player);
+        if(!player)return;
+        const previousPoints=player.points.map(point=>({...point,path:Array.isArray(point.path)?point.path.map(pos=>({...pos})):point.path}));
+        const previousGrenades=grenades.map(item=>({...item,from:{...item.from},to:{...item.to}}));
+        player.points=player.points.filter(point=>point.id!==id);
+        try{
+          await rebuildPlayerQueuePaths(player);
+        }catch(error){
+          player.points=previousPoints;
+          grenades=previousGrenades;
+          recalculateStageSchedule();
+          notify("Não foi possível remover esse ponto sem invalidar a rota: "+error.message);
+          return;
+        }
+      }
+      currentTime=getStageStart(selectedStageIndex);
+      markDirty();renderBoard();
+    }));
+  }
+
+  readPayload = function(payload) {
+    const source=payload&&typeof payload==="object"?payload:{};
+    readPayloadV4Base(source);
+    stageCount=Math.max(30,Math.min(MAX_STEPS,Math.round(Number(source.stageCount)||30)));
+    selectedStageIndex=0;
+    const legacyStageSeconds=clampNumber(source.stageDurationSeconds,.5,6,ROUND_LENGTH_SECONDS/30);
+    const savedPlayers=Array.isArray(source.players)?source.players:[];
+    players.forEach((player,index)=>{
+      const savedPlayer=savedPlayers.find(item=>item.id===player.id)||savedPlayers[index]||{};
+      const savedPoints=(Array.isArray(savedPlayer.points)?savedPlayer.points:[]).filter(point=>!GRENADE_META[point.action]);
+      player.points.forEach((point,pointIndex)=>{
+        const saved=savedPoints.find(item=>item.id&&item.id===point.id)||savedPoints.find(item=>item.action===point.action&&Math.abs((Number(item.t)||0)-(Number(point.t)||0))<.001&&Math.abs((Number(item.x)||0)-(Number(point.x)||0))<.001&&Math.abs((Number(item.y)||0)-(Number(point.y)||0))<.001)||savedPoints[pointIndex]||{};
+        if(source.version>=4){
+          point.id=saved.id||point.id||newId();
+          point.stageIndex=Number.isInteger(Number(saved.stageIndex))?Number(saved.stageIndex):Math.floor((Number(saved.t)||0)/legacyStageSeconds);
+          point.sequence=Number.isInteger(Number(saved.sequence))?Number(saved.sequence):pointIndex;
+          point.travelSeconds=Number.isFinite(Number(saved.travelSeconds))?Number(saved.travelSeconds):undefined;
+          point.actionSeconds=Number.isFinite(Number(saved.actionSeconds))?Number(saved.actionSeconds):undefined;
+          point.durationSeconds=Number.isFinite(Number(saved.durationSeconds))?Number(saved.durationSeconds):undefined;
+          point.startTime=Number(saved.startTime)||0;
+          point.arrivalTime=Number(saved.arrivalTime)||0;
+        }else{
+          point.id=saved.id||point.id||newId();
+          point.stageIndex=Math.floor((Number(saved.t??point.t)||0)/legacyStageSeconds);
+          point.sequence=0;
+        }
+        const path=Array.isArray(saved.path)?saved.path:undefined;
+        if(path&&path.length>=2)point.path=path.map(p=>({x:Number(p.x),y:Number(p.y)}));
+      });
+    });
+    const savedGrenades=Array.isArray(source.grenades)?source.grenades:[];
+    grenades.forEach((item,index)=>{
+      const saved=savedGrenades.find(row=>row.id&&row.id===item.id)||savedGrenades[index]||{};
+      if(source.version>=4){
+        item.id=saved.id||item.id||newId();
+        item.stageIndex=Number.isInteger(Number(saved.stageIndex))?Number(saved.stageIndex):Math.floor((Number(saved.at)||0)/legacyStageSeconds);
+        item.sequence=Number.isInteger(Number(saved.sequence))?Number(saved.sequence):0;
+        item.actionStartTime=Number(saved.actionStartTime)||0;
+        item.prepSeconds=clampNumber(saved.prepSeconds,0,2,GRENADE_PREPARATION_SECONDS);
+        item.durationSeconds=Number(saved.durationSeconds)||0;
+        item.throwMode=saved.throwMode||"auto";
+        item.highArc=!!saved.highArc;
+        item.rangeLimited=!!saved.rangeLimited;
+        item.arcHeight=Number(saved.arcHeight)||8;
+        item.throwSpeed=Number(saved.throwSpeed)||0;
+        item.angleDegrees=Number(saved.angleDegrees)||0;
+      }else{
+        item.stageIndex=Math.floor((Number(saved.at??item.at)||0)/legacyStageSeconds);
+        item.sequence=0;
+        item.prepSeconds=GRENADE_PREPARATION_SECONDS;
+      }
+    });
+    if(source.version<4){
+      players.forEach(player=>{
+        const events=[
+          ...player.points.map(record=>({record,time:Number(record.t)||0})),
+          ...grenades.filter(item=>item.playerId===player.id).map(record=>({record,time:Number(record.at)||0}))
+        ];
+        const byStage=new Map();
+        events.forEach(event=>{
+          const stage=clampNumber(event.record.stageIndex,0,MAX_STEPS-1,0)|0;
+          if(!byStage.has(stage))byStage.set(stage,[]);
+          byStage.get(stage).push(event);
+        });
+        byStage.forEach(group=>{
+          group.sort((a,b)=>a.time-b.time);
+          group.forEach((event,sequence)=>{event.record.sequence=sequence;});
+        });
+        const firstPoint=player.points.slice().sort((a,b)=>pointStage(a)-pointStage(b)||pointSequence(a)-pointSequence(b))[0];
+        if(firstPoint)firstPoint.action="spawn";
+      });
+    }
+    players.forEach(player=>player.points.forEach(point=>{
+      point.stageIndex=clampNumber(point.stageIndex,0,MAX_STEPS-1,0)|0;
+      point.sequence=clampNumber(point.sequence,0,9999,0)|0;
+    }));
+    grenades.forEach(item=>{
+      item.stageIndex=clampNumber(item.stageIndex,0,MAX_STEPS-1,0)|0;
+      item.sequence=clampNumber(item.sequence,0,9999,0)|0;
+    });
+    const highest=Math.max(0,...players.flatMap(player=>player.points.map(point=>point.stageIndex)),...grenades.map(item=>item.stageIndex));
+    stageCount=Math.max(stageCount,Math.min(MAX_STEPS,highest+1));
+    recalculateStageSchedule();
+    currentTime=0;
+  };
+  payloadSnapshot = function() {
+    const value=payloadSnapshotV4Base();
+    value.version=4;
+    value.stageModel="estimated-actions";
+    value.stageCount=stageCount;
+    value.durationSeconds=durationSeconds;
+    value.stageStarts=stageStarts.slice(0,stageCount+1);
+    value.stageDurations=stageDurations.slice(0,stageCount);
+    value.players=players.map(player=>({
+      id:player.id,name:player.name,side:player.side,color:player.color,
+      points:player.points.map(point=>({
+        id:point.id,stageIndex:point.stageIndex,sequence:point.sequence,
+        t:Number(point.t)||0,startTime:Number(point.startTime)||0,arrivalTime:Number(point.arrivalTime)||0,
+        travelSeconds:Number(point.travelSeconds)||0,actionSeconds:Number(point.actionSeconds)||0,
+        durationSeconds:Number(point.durationSeconds)||0,
+        x:Number(point.x),y:Number(point.y),action:point.action,
+        ...(Array.isArray(point.path)?{path:point.path.map(p=>({x:Number(p.x),y:Number(p.y)}))}:{})
+      }))
+    }));
+    value.grenades=grenades.map(item=>({
+      id:item.id,type:item.type,playerId:item.playerId,stageIndex:item.stageIndex,sequence:item.sequence,
+      actionStartTime:Number(item.actionStartTime)||0,at:Number(item.at)||0,
+      prepSeconds:Number(item.prepSeconds)||GRENADE_PREPARATION_SECONDS,
+      flightSeconds:Number(item.flightSeconds)||.9,durationSeconds:Number(item.durationSeconds)||0,
+      effectDuration:grenadeDuration(item),arcHeight:Number(item.arcHeight)||8,throwMode:item.throwMode||"auto",
+      highArc:!!item.highArc,rangeLimited:!!item.rangeLimited,
+      from:{x:Number(item.from.x),y:Number(item.from.y)},to:{x:Number(item.to.x),y:Number(item.to.y)}
+    }));
+    value.sitePositions={...sitePositions};
+    return value;
+  };
+
+  getPositionAt = function(player,time) {
+    const points=player.points.slice().sort((a,b)=>pointStage(a)-pointStage(b)||pointSequence(a)-pointSequence(b));
+    if(!points.length)return null;
+    let last=points[0];
+    if(time<Number(last.startTime||0))return last;
+    for(let i=0;i<points.length;i++){
+      const point=points[i];
+      const start=Number(point.startTime)||0;
+      const arrival=Number(point.arrivalTime??point.t)||0;
+      const finish=Number(point.t)||arrival;
+      if(time<start){
+        return last;
+      }
+      if(time<=arrival && arrival>start+.0001 && Array.isArray(point.path)&&point.path.length>=2){
+        const ratio=clampNumber((time-start)/(arrival-start),0,1,0);
+        return {...polylinePosition(point.path,ratio),action:point.action};
+      }
+      if(time<finish){
+        return point;
+      }
+      last=point;
+    }
+    return last;
+  };
+
+  function getCurrentPositionForNewAction(player,stage,sequence) {
+    return lastPlayerPointBefore(player,stage,sequence);
+  }
+  function allocateEventId() { return newId(); }
+  function createPlayerWaypoint(player,target,action,stage,sequence,route,origin) {
+    const hasOrigin=!!origin;
+    const storedAction=hasOrigin?action:"spawn";
+    const travelSeconds=estimateMovementSeconds(route,storedAction,hasOrigin);
+    const actionSeconds=stageActionExtraSeconds(storedAction);
+    return {
+      id:allocateEventId(),stageIndex:stage,sequence,action:storedAction,
+      x:target.x,y:target.y,
+      ...(route&&route.length>=2?{path:route}:{}),
+      travelSeconds,actionSeconds,durationSeconds:travelSeconds+actionSeconds,
+      startTime:0,arrivalTime:travelSeconds,t:travelSeconds+actionSeconds
+    };
+  }
+  function stageActionStart(playerId,stage) {
+    return getStageStart(stage)+playerElapsedInStage(playerId,stage);
+  }
+  function ensureActionCanBeAdded() {
+    if(!canEditActiveStrategy()){notify("Esta estratégia está compartilhada em modo de leitura.");return false;}
+    if(!players.length){notify("Adicione e selecione um jogador antes de criar ações.");return false;}
+    if(!players.some(player=>player.id===selectedPlayerId)){notify("Selecione o jogador que executará esta ação.");return false;}
+    return true;
+  }
+
+  addWaypoint = async function(event) {
+    if(draggingSite||event.target.closest("[data-site-marker]"))return;
+    if(!ensureActionCanBeAdded())return;
+    const player=players.find(item=>item.id===selectedPlayerId);
+    const stage=selectedStageIndex;
+    const sequence=nextSequenceForPlayer(player.id,stage);
+    const action=$("#nextAction").value;
+    const clickPoint=mapPointFromEvent(event);
+    if(GRENADE_META[action]){
+      const previous=getCurrentPositionForNewAction(player,stage,sequence);
+      if(!previous){notify("Primeiro marque a posição inicial do jogador em uma etapa.");return;}
+      try{
+        const grid=await getWalkGrid();
+        const targetNode=findNearestWalkable(grid,clickPoint,8);
+        if(!targetNode){notify("O alvo está fora da área jogável do radar.");return;}
+        const target={x:targetNode.x/(grid.size-1)*100,y:targetNode.y/(grid.size-1)*100};
+        const start=stageActionStart(player.id,stage);
+        await addGrenadeEvent(action,target,previous,player.id,start,grid,stage,sequence);
+        currentTime=start;
+      }catch(error){
+        console.error("ACS timed grenade:",error);
+        notify("Não foi possível calcular o arremesso: "+error.message);
+      }
+      return;
+    }
+    try{
+      const grid=await getWalkGrid();
+      const targetNode=findNearestWalkable(grid,clickPoint,8);
+      if(!targetNode){notify("Esse ponto está fora da área caminhável. Escolha uma posição dentro do mapa.");return;}
+      const target={x:targetNode.x/(grid.size-1)*100,y:targetNode.y/(grid.size-1)*100};
+      const previous=getCurrentPositionForNewAction(player,stage,sequence);
+      let route=null;
+      if(previous){
+        const startNode=findNearestWalkable(grid,previous,8);
+        if(!startNode){notify("A posição atual do jogador não está numa área caminhável.");return;}
+        const start={x:startNode.x/(grid.size-1)*100,y:startNode.y/(grid.size-1)*100};
+        route=findWalkPath(grid,start,target);
+        if(!route){notify("Não encontrei um caminho livre entre essas posições. Escolha outro destino.");return;}
+      }
+      const point=createPlayerWaypoint(player,target,action,stage,sequence,route,previous);
+      player.points.push(point);
+      recalculateStageSchedule();
+      selectedStageIndex=stage;
+      currentTime=point.startTime;
+      selectedGrenadeId=null;
+      markDirty();renderBoard();
+      const eventDuration=point.durationSeconds;
+      notify(player.name+": "+ACTION_TIME_MODEL[point.action].label+" estimada em "+eventDuration.toFixed(2)+" s · etapa "+(stage+1)+".");
+    }catch(error){
+      console.error("ACS estimated movement:",error);
+      notify("Não foi possível calcular a ação: "+error.message);
+    }
+  };
+
+  function chooseThrowModeV4(distance,requested) {
+    if(requested && requested!=="auto")return requested;
+    const maxUnderhand=(202.5*202.5)/320;
+    const maxBoth=(438.75*438.75)/320;
+    if(distance<=maxUnderhand*.82)return "underhand";
+    if(distance<=maxBoth*.82)return "both";
+    return "full";
+  }
+  estimateGrenadeFlight = function(type,from,to,grid,requestedOverride=null) {
+    const dx=(to.x-from.x)/100*1024;
+    const dy=(to.y-from.y)/100*1024;
+    const worldDistance=Math.hypot(dx,dy)*(activeMap().scale||5);
+    const requested=requestedOverride||$("#grenadeThrowMode")?.value||"auto";
+    let mode=chooseThrowModeV4(worldDistance,requested);
+    const speeds={underhand:202.5,both:438.75,full:675,jumpthrow:675};
+    let speed=speeds[mode]||675;
+    const fullRange=(speed*speed)/320;
+    let rangeLimited=worldDistance>fullRange;
+    if(requested==="auto"&&rangeLimited&&mode!=="full"){
+      mode="full";speed=speeds.full;rangeLimited=worldDistance>(speed*speed)/320;
+    }
+    const ratio=clampNumber((320*Math.min(worldDistance,(speed*speed)/320*.98))/(speed*speed),0,.98,0);
+    const lowAngle=.5*Math.asin(ratio);
+    const highArc=!!(grid&&lineBlockedByMap(grid,from,to));
+    const angle=highArc?Math.PI/2-lowAngle:lowAngle;
+    const horizontalSpeed=Math.max(1,speed*Math.cos(angle));
+    let flightSeconds=worldDistance/horizontalSpeed;
+    if(rangeLimited)flightSeconds=Math.max(flightSeconds,Math.sqrt(2*worldDistance/320));
+    flightSeconds=clampNumber(flightSeconds,.3,3.5,.9);
+    const maxHeight=(speed*Math.sin(angle))**2/(2*320);
+    const arcHeight=clampNumber(4+Math.sqrt(Math.max(0,maxHeight))/3+(highArc?5:0),4,23,8);
+    return {mode,worldDistance,flightSeconds,arcHeight,highArc,rangeLimited,throwSpeed:speed,angleDegrees:angle*180/Math.PI};
+  };
+
+  addGrenadeEvent = async function(type,target,origin,playerId,at,knownGrid=null,stage=selectedStageIndex,sequence=null) {
+    const meta=GRENADE_META[type];
+    if(!meta)return;
+    const grid=knownGrid||await getWalkGrid();
+    const trajectory=estimateGrenadeFlight(type,origin,target,grid);
+    const item={
+      id:allocateEventId(),type,playerId,
+      stageIndex:stage,sequence:sequence??nextSequenceForPlayerStage(playerId,stage),
+      actionStartTime:Math.max(0,Number(at)||0),
+      at:Math.max(0,Number(at)||0)+GRENADE_PREPARATION_SECONDS,
+      prepSeconds:GRENADE_PREPARATION_SECONDS,
+      flightSeconds:trajectory.flightSeconds,effectDuration:meta.duration,
+      durationSeconds:GRENADE_PREPARATION_SECONDS+trajectory.flightSeconds,
+      arcHeight:trajectory.arcHeight,throwMode:trajectory.mode,highArc:trajectory.highArc,
+      rangeLimited:trajectory.rangeLimited,worldDistance:trajectory.worldDistance,
+      throwSpeed:trajectory.throwSpeed,angleDegrees:trajectory.angleDegrees,
+      from:{x:Number(origin.x),y:Number(origin.y)},to:{x:Number(target.x),y:Number(target.y)}
+    };
+    grenades.push(item);
+    recalculateStageSchedule();
+    selectedGrenadeId=item.id;
+    selectedStageIndex=stage;
+    currentTime=item.actionStartTime;
+    markDirty();renderBoard();
+    notify(meta.label+": "+trajectory.flightSeconds.toFixed(2)+" s de voo estimado"+(trajectory.highArc?" · trajetória em arco alto":"")+(trajectory.rangeLimited?" · alcance acima da estimativa":"")+".");
+  };
+
+  applyUtility = async function(item) {
+    if(!ensureActionCanBeAdded())return;
+    const player=players.find(row=>row.id===selectedPlayerId);
+    const stage=selectedStageIndex;
+    const originSaved=item.throw_position||{x:0,y:0};
+    const targetSaved=item.target_position||{x:0,y:0};
+    const grid=await getWalkGrid();
+    const startNode=findNearestWalkable(grid,originSaved,8);
+    const targetNode=findNearestWalkable(grid,targetSaved,8);
+    if(!startNode||!targetNode){notify("Esse lineup não fica dentro da área caminhável do radar.");return;}
+    const origin={x:startNode.x/(grid.size-1)*100,y:startNode.y/(grid.size-1)*100};
+    const target={x:targetNode.x/(grid.size-1)*100,y:targetNode.y/(grid.size-1)*100};
+    const sequence=nextSequenceForPlayer(player.id,stage);
+    const previous=getCurrentPositionForNewAction(player,stage,sequence);
+    let route=[];
+    if(previous){
+      route=findWalkPath(grid,previous,origin);
+      if(!route){notify("Não encontrei um caminho até a posição do lineup.");return;}
+    }
+    player.points.push(createPlayerWaypoint(player,origin,"move",stage,sequence,route,previous));
+    const grenadeSequence=sequence+1;
+    recalculateStageSchedule();
+    const grenadeStart=stageActionStart(player.id,stage);
+    await addGrenadeEvent(item.grenade_type,target,origin,player.id,grenadeStart,grid,stage,grenadeSequence);
+    $("#utilityLibraryModal").hidden=true;
+  };
+
+  setStage = function(index) {
+    const stage=Math.max(0,Math.min(stageCount-1,Math.round(Number(index)||0)));
+    selectedStageIndex=stage;
+    currentTime=getStageStart(stage);
+    renderStageGrid();renderStageActionList();
+    renderTokens();renderPaths();renderGrenades();updateClock();
+    $("#timelineRange").value=String(stage);
+  };
+  getStageIndex = function(time=currentTime) {
+    return findStageForTimelineTime(time);
+  };
+  setTime = function(value) {
+    currentTime=Math.max(0,Math.min(durationSeconds,Number(value)||0));
+    if(playing) selectedStageIndex=findStageForTimelineTime(currentTime);
+    renderTokens();renderPaths();renderGrenades();updateClock();
+  };
+  updateClock = function() {
+    if(playing) selectedStageIndex=findStageForTimelineTime(currentTime);
+    const index=Math.max(0,Math.min(stageCount-1,selectedStageIndex));
+    const stageSeconds=stageDurations[index]||0;
+    const count=stageActionCounts[index]||0;
+    $("#timelineRange").min="0";$("#timelineRange").max=String(stageCount-1);$("#timelineRange").step="1";
+    $("#timelineRange").value=String(index);
+    $("#timelineClock").textContent="TEMPO ESTIMADO: "+formatTime(durationSeconds);
+    $("#stepReadout").textContent="ETAPA "+String(index+1).padStart(2,"0")+" / "+stageCount;
+    $("#stageEstimate").textContent=count+" "+(count===1?"ação":"ações")+" · "+stageSeconds.toFixed(2)+" s estimados";
+    const plantAt=findPlantTime();
+    if(plantAt!==null && currentTime>=plantAt){
+      $("#roundClockLabel").textContent="BOMBA";
+      $("#roundClock").textContent=formatClock(PLANTED_BOMB_SECONDS-(currentTime-plantAt));
+      $("#roundClock").classList.toggle("is-expired",currentTime-plantAt>=PLANTED_BOMB_SECONDS);
+    }else{
+      $("#roundClockLabel").textContent="ROUND";
+      $("#roundClock").textContent=formatClock(ROUND_LENGTH_SECONDS-currentTime);
+      $("#roundClock").classList.remove("is-expired");
+    }
+    if(lastRenderedStage!==index)renderStageGrid();
+  }
+  updateDuration = function() {
+    // Stage length is event-driven; this hidden legacy input is intentionally ignored.
+    recalculateStageSchedule();renderBoard();
+  };
+  function addNewStage() {
+    if(!canEditActiveStrategy()){notify("Somente o proprietário pode alterar esta estratégia compartilhada.");return;}
+    if(stageCount>=MAX_STEPS){notify("O limite é de "+MAX_STEPS+" etapas por estratégia.");return;}
+    stageCount++;
+    recalculateStageSchedule();
+    setStage(stageCount-1);
+    markDirty();
+    notify("Etapa "+stageCount+" adicionada. Sua duração será calculada quando você inserir ações.");
+  }
+  function findPlantTime() {
+    return findPlantTimeV4();
+  }
+  function stageEventSummary(stage) {
+    return stageEventList(stage).map(row=>row.record);
+  }
+  renderBoard = function() {
+    const map=activeMap();
+    const lower=map.name==="Nuke"&&$("#nukeLowerLayer").checked&&map.lowerRadar;
+    $("#strategyRadar").src=lower?map.lowerRadar:map.radar;
+    $("#strategyRadar").alt="Radar limpo de "+map.name+(lower?" — subsolo":"");
+    $("#boardMapName").textContent=map.name.toUpperCase()+(lower?" / SUBSOLO":"");
+    $("#nukeLayerRow").hidden=map.name!=="Nuke";
+    renderSiteMarkers();renderPaths();renderTokens();renderPlayerList();
+    renderGrenadeList();renderStageGrid();renderStageActionList();updateClock();applyReadOnlyUI();
+  }
+  renderPlayerList = function() {
+    renderPlayerListV1();
+    const action=$("#nextAction").value;
+    const player=players.find(item=>item.id===selectedPlayerId);
+    const needsSpawn=player&&!player.points.length;
+    const text=GRENADE_META[action]
+      ?(needsSpawn?"Primeiro escolha Movimentação e clique na posição inicial deste jogador. Depois escolha a granada e clique no destino.":"Selecione uma etapa e clique no destino da "+GRENADE_META[action].label+". O arremesso será colocado depois das ações anteriores deste jogador.")
+      :"Selecione uma etapa e clique no radar. O ACS calcula a rota e estima o tempo automaticamente.";
+    $("#boardInstruction").textContent=text;
+  }
+  async function rebuildPlayerQueuePaths(player) {
+    if(!player)return;
+    const grid=await getWalkGrid();
+    let previousPoint=null;
+    for(let stage=0;stage<stageCount;stage++){
+      let rows=playerEventsInStage(player.id,stage).sort((a,b)=>a.sequence-b.sequence);
+      if(!previousPoint && rows.length && rows[0].kind==="grenade"){
+        const first=rows[0].record;
+        const spawn={
+          id:newId(),stageIndex:stage,sequence:0,action:"spawn",
+          x:Number(first.from?.x)||0,y:Number(first.from?.y)||0,
+          travelSeconds:0,actionSeconds:0,durationSeconds:0
+        };
+        player.points.push(spawn);
+        rows.forEach((row,index)=>{
+          row.sequence=index+1;
+          row.record.sequence=index+1;
+        });
+        rows.unshift({kind:"point",player,record:spawn,sequence:0});
+      }else{
+        rows.forEach((row,index)=>{
+          row.sequence=index;
+          row.record.sequence=index;
+        });
+      }
+      for(const row of rows){
+        if(row.kind==="point"){
+          const point=row.record;
+          if(!previousPoint){
+            point.action="spawn";
+            delete point.path;
+            point.travelSeconds=0;
+            point.actionSeconds=0;
+          }else{
+            if(point.action==="spawn")point.action="move";
+            const route=findWalkPath(grid,previousPoint,point);
+            if(!route)throw new Error("Não foi possível refazer uma rota sem atravessar paredes.");
+            if(route.length>=2)point.path=route;else delete point.path;
+            point.travelSeconds=estimateMovementSeconds(route,point.action,true);
+            point.actionSeconds=stageActionExtraSeconds(point.action);
+          }
+          previousPoint=point;
+        }else{
+          if(!previousPoint)throw new Error("A granada ficou sem uma posição de arremesso.");
+          const item=row.record;
+          item.from={x:Number(previousPoint.x),y:Number(previousPoint.y)};
+          const trajectory=estimateGrenadeFlight(item.type,item.from,item.to,grid,item.throwMode||"auto");
+          item.flightSeconds=trajectory.flightSeconds;
+          item.arcHeight=trajectory.arcHeight;
+          item.throwMode=trajectory.mode;
+          item.highArc=trajectory.highArc;
+          item.rangeLimited=trajectory.rangeLimited;
+          item.worldDistance=trajectory.worldDistance;
+          item.throwSpeed=trajectory.throwSpeed;
+          item.angleDegrees=trajectory.angleDegrees;
+          item.durationSeconds=(Number(item.prepSeconds)||GRENADE_PREPARATION_SECONDS)+trajectory.flightSeconds;
+        }
+      }
+    }
+    recalculateStageSchedule();
+  }
+
+  async function removeSelectedStageLastAction() {
+    const playerId=selectedPlayerId;
+    if(!playerId){notify("Selecione um jogador.");return;}
+    const events=playerEventsInStage(playerId,selectedStageIndex);
+    const last=events.at(-1);
+    if(!last){notify("Esse jogador não tem acontecimentos nesta etapa.");return;}
+    if(last.kind==="grenade"){
+      grenades=grenades.filter(item=>item.id!==last.record.id);
+      recalculateStageSchedule();
+    }else{
+      const player=players.find(item=>item.id===playerId);
+      const previousPoints=player.points.map(point=>({...point,path:Array.isArray(point.path)?point.path.map(pos=>({...pos})):point.path}));
+      const previousGrenades=grenades.map(item=>({...item,from:{...item.from},to:{...item.to}}));
+      player.points=player.points.filter(point=>point.id!==last.record.id);
+      try{
+        await rebuildPlayerQueuePaths(player);
+      }catch(error){
+        player.points=previousPoints;
+        grenades=previousGrenades;
+        recalculateStageSchedule();
+        notify("Não foi possível remover esse ponto sem invalidar a rota: "+error.message);
+        return;
+      }
+    }
+    currentTime=getStageStart(selectedStageIndex);
+    markDirty();renderBoard();
+  }
+  function migrateLegacyStageRoutes() {
+    return getWalkGrid().then(async grid=>{
+      await migrateLegacyRoutes();
+      recalculateStageSchedule();
+      renderBoard();
+    });
+  }
+  const migrateLegacyRoutesV4Base=migrateLegacyRoutes;
+  migrateLegacyRoutes = async function() {
+    await migrateLegacyRoutesV4Base();
+    players.forEach(player=>{
+      player.points.sort((a,b)=>pointStage(a)-pointStage(b)||pointSequence(a)-pointSequence(b));
+      player.points.forEach(point=>{
+        const previous=lastPlayerPointBefore(player,pointStage(point),pointSequence(point));
+        if(previous && Array.isArray(point.path) && point.path.length>=2) {
+          point.travelSeconds=estimateMovementSeconds(point.path,point.action,true);
+        }
+      });
+    });
+    recalculateStageSchedule();
+  };
+  openEditor = function() {
+    openEditorV4Base();
+    selectedStageIndex=0;
+    recalculateStageSchedule();
+    currentTime=getStageStart(0);
+    renderBoard();
+  };
+  function initStrategyLabV4() {
+    $("#addStepButton").addEventListener("click",addNewStage);
+    $("#stageGrid").addEventListener("click",event=>{
+      const button=event.target.closest("[data-stage-index]");
+      if(button){stopPlayback();setStage(Number(button.dataset.stageIndex));}
+    });
+    $("#undoWaypointButton").removeEventListener("click",undoWaypoint);
+    $("#undoWaypointButton").addEventListener("click",removeSelectedStageLastAction);
+    $("#timelineRange").addEventListener("input",event=>{stopPlayback();setStage(event.target.value);});
+    $("#durationInput").value="";
+    $("#durationInput").hidden=true;
+    $("#stageGrid").setAttribute("aria-label","Selecione o quadrado da etapa que deseja editar");
+    recalculateStageSchedule();
+    renderStageGrid();renderStageActionList();updateClock();
+  }
+
+  const handleMapChangeV4Base=handleMapChange;
+  handleMapChange = function() {
+    handleMapChangeV4Base();
+    walkGridCache.clear();
+    players.forEach(player=>player.points.forEach(point=>{
+      delete point.path;
+      delete point.travelSeconds;
+    }));
+    recalculateStageSchedule();
+    getWalkGrid().then(()=>migrateLegacyRoutes().then(()=>renderBoard())).catch(error=>{
+      console.error("ACS map route recalculation:",error);
+      notify("Mapa alterado. Não foi possível recalcular todas as rotas: "+error.message);
+    });
+  };
+
+  document.addEventListener("DOMContentLoaded",initStrategyLabV4);
+
 
 })();
