@@ -97,6 +97,11 @@ jobs:
           assert 'addNewStage' in strategy_js and 'data-stage-index' in strategy_js
           assert 'DURAÇÃO IGUAL DE CADA ETAPA' not in strategy_html
           assert 'Velocidade de referência: AK-47' in strategy_js and 'Velocidade de referência: faca' in strategy_js
+          assert 'spawn:"Posição inicial"' in strategy_js
+          assert 'point.action="spawn"' in strategy_js
+          assert "currentStageIndex" not in strategy_js
+          assert 'canEditActiveStrategy()?"":"disabled "' in strategy_js
+          assert 'setStage(selectedStageIndex-1)' in strategy_js and 'setStage(selectedStageIndex+1)' in strategy_js
           for radar in ["ancient","anubis","cache","dust2","inferno","mirage","nuke","nuke_lower"]:
               assert Path(f"assets/strategy/radars/de_{radar}_radar_psd.png").exists()
           assert "window.ACS_OPEN_MATCH_DETAIL(match)" in acs
