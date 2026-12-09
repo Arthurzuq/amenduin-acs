@@ -186,5 +186,6 @@ O script de atualização do banco é `database/acs-strategy-lab-v2.sql`. Ele ac
 - A duração da etapa é o tempo da fila mais longa entre os jogadores. As etapas seguintes começam automaticamente após a duração calculada das anteriores.
 - Cada movimentação usa o comprimento da rota A* no radar e uma velocidade de referência: 215 unidades/s com rifle (AK-47) e 250 unidades/s com faca. Segurar posição acrescenta 2 s; plantar acrescenta 3,2 s.
 - Um arremesso acrescenta 0,25 s de preparação mais o voo estimado. O efeito da granada continua independente da fila do jogador; o tempo total da animação inclui o fim dos efeitos e, após o plant, os 40 s do timer da bomba.
-- O quadro da etapa mostra número de ações e duração estimada; a lista inferior detalha cada ação e permite removê-la. O número de etapas começa em 30, com limite de 60.
+- A primeira posição registrada para cada jogador é salva como **Posição inicial** (evento de 0 s). Se um ponto intermediário for removido, as rotas seguintes e as origens das granadas daquele jogador são recalculadas; se a rota ficar inviável, a remoção é revertida.
+- O quadro da etapa mostra número de eventos e duração estimada; a lista inferior detalha cada ação e permite removê-la. O número de etapas começa em 30, com limite de 60.
 - O payload versão 4 grava stageIndex, sequence, duração de deslocamento/ação, rota e dados de arremesso no JSON da própria estratégia; não requer migração de banco de dados.
