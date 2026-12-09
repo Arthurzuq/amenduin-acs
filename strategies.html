@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0b0e14">
+  <title>ACS Strategy Lab | Liga Amenduin</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css?v=acs-strategy-lab-1">
+  <link rel="stylesheet" href="strategies.css?v=acs-strategy-lab-1">
+</head>
+<body class="strategy-body">
+  <div class="strategy-shell">
+    <header class="strategy-topbar">
+      <a class="strategy-brand" href="index.html"><span class="strategy-brand-mark">A</span><span><b>AMENDUIN</b><small>STRATEGY LAB</small></span></a>
+      <div class="strategy-topbar-title"><span class="eyebrow">ACS / TACTICAL WORKSPACE</span><strong>CRIADOR DE MAPAS</strong></div>
+      <div class="strategy-account">
+        <span class="strategy-account-dot" id="accountDot"></span>
+        <span id="accountLabel">Verificando sessão...</span>
+        <button type="button" class="strategy-btn strategy-btn-quiet" id="accountAction" hidden>Sair</button>
+      </div>
+    </header>
+
+    <main class="strategy-library-view" id="libraryView">
+      <div class="strategy-page-head">
+        <div><span class="eyebrow">SEU CENTRO TÁTICO</span><h1>BIBLIOTECA</h1><p>Suas estratégias ficam salvas na sua conta ACS e podem ser retomadas em qualquer sessão.</p></div>
+        <button class="strategy-btn strategy-btn-primary" type="button" id="createStrategyButton">＋ CRIAR ESTRATÉGIA</button>
+      </div>
+      <div class="strategy-library-tools">
+        <label class="strategy-field strategy-search-field">PESQUISAR<input id="strategySearch" type="search" placeholder="Nome da estratégia..."></label>
+        <label class="strategy-field">MAPA<select id="strategyMapFilter"><option value="">Todos os mapas</option><option>Ancient</option><option>Anubis</option><option>Cache</option><option>Dust II</option><option>Inferno</option><option>Mirage</option><option>Nuke</option></select></label>
+        <span class="strategy-library-count" id="strategyCount">0 estratégias</span>
+      </div>
+      <section class="strategy-library-grid" id="strategyLibrary">
+        <div class="strategy-empty"><b>Carregando biblioteca...</b><span>Conectando à sua conta ACS.</span></div>
+      </section>
+      <p class="strategy-attribution">Radars extraídos dos recursos oficiais do CS2 por <a href="https://github.com/MurkyYT/cs2-map-icons" target="_blank" rel="noopener">CS2 Map Icons</a>. Os arquivos pertencem à Valve; esta ferramenta não é afiliada nem endossada pela Valve.</p>
+    </main>
+
+    <main class="strategy-editor-view" id="editorView" hidden>
+      <div class="strategy-editor-top">
+        <button class="strategy-btn strategy-btn-quiet" type="button" id="backToLibrary">← BIBLIOTECA</button>
+        <div class="strategy-editor-title">
+          <span class="eyebrow">STRATEGY EDITOR</span>
+          <strong id="editorStrategyName">Nova estratégia</strong>
+          <small id="saveState">Alterações ainda não salvas</small>
+        </div>
+        <button class="strategy-btn strategy-btn-primary" type="button" id="saveStrategyButton">SALVAR ESTRATÉGIA</button>
+      </div>
+      <div class="strategy-editor-meta">
+        <label class="strategy-field">NOME DA ESTRATÉGIA<input id="editorTitle" maxlength="100" placeholder="Ex.: Exec A — 3 smokes"></label>
+        <label class="strategy-field">MAPA<select id="editorMap"><option>Ancient</option><option>Anubis</option><option>Cache</option><option>Dust II</option><option>Inferno</option><option>Mirage</option><option>Nuke</option></select></label>
+        <label class="strategy-field">LADO<select id="editorSide"><option value="both">T e CT</option><option value="T">Terroristas</option><option value="CT">Contra-terroristas</option></select></label>
+        <label class="strategy-field strategy-description-field">DESCRIÇÃO<input id="editorDescription" maxlength="240" placeholder="Objetivo, composição, chamada..."></label>
+      </div>
+
+      <div class="strategy-workspace">
+        <aside class="strategy-tools-panel">
+          <section class="strategy-tool-section">
+            <div class="strategy-section-heading"><div><span class="eyebrow">01 / SQUAD</span><h2>JOGADORES</h2></div><span id="playerCount">0 / 10</span></div>
+            <div class="strategy-add-player">
+              <label class="strategy-field">NICKNAME<input id="newPlayerName" maxlength="24" placeholder="Nome do jogador"></label>
+              <label class="strategy-field">LADO<select id="newPlayerSide"><option value="T">Terrorista</option><option value="CT">Contra-terrorista</option></select></label>
+              <button class="strategy-btn strategy-btn-secondary" type="button" id="addPlayerButton">＋ ADICIONAR JOGADOR</button>
+            </div>
+            <div class="strategy-player-list" id="strategyPlayerList"><div class="strategy-muted">Adicione os jogadores da execução.</div></div>
+          </section>
+          <section class="strategy-tool-section">
+            <div class="strategy-section-heading"><div><span class="eyebrow">02 / MAP</span><h2>REFERÊNCIAS</h2></div></div>
+            <p class="strategy-help">As quatro marcações são móveis. Arraste BASE TR, BASE CT, BOMB A e BOMB B para ajustar os pontos de referência do mapa.</p>
+            <div class="strategy-map-layer" id="nukeLayerRow" hidden><label><input type="checkbox" id="nukeLowerLayer"> Exibir subsolo (Nuke)</label></div>
+            <div class="strategy-map-legend"><span><i class="legend-t"></i> TERRORISTAS</span><span><i class="legend-ct"></i> CONTRA-TERRORISTAS</span><span><i class="legend-site"></i> BOMBSITES</span></div>
+          </section>
+          <section class="strategy-tool-section">
+            <div class="strategy-section-heading"><div><span class="eyebrow">03 / WAYPOINT</span><h2>ROTA DO JOGADOR</h2></div></div>
+            <label class="strategy-field">AÇÃO DO PRÓXIMO PONTO<select id="nextAction"><option value="move">Movimentação</option><option value="run">Corrida</option><option value="hold">Segurar posição</option><option value="smoke">Smoke</option><option value="flash">Flashbang</option><option value="molotov">Molotov / Incendiária</option><option value="he">Granada HE</option><option value="plant">Plant</option></select></label>
+            <p class="strategy-help" id="boardInstruction">Selecione um jogador e clique no mapa para inserir a posição dele no tempo atual.</p>
+            <button class="strategy-btn strategy-btn-quiet strategy-full" id="undoWaypointButton" type="button">↶ REMOVER ÚLTIMO PONTO</button>
+          </section>
+        </aside>
+
+        <section class="strategy-board-column">
+          <div class="strategy-board-toolbar">
+            <div><span class="eyebrow">TACTICAL RADAR</span><b id="boardMapName">MIRAGE</b></div>
+            <span class="strategy-board-status" id="boardStatus">EDIÇÃO</span>
+          </div>
+          <div class="strategy-map-viewport">
+            <div class="strategy-map-board" id="strategyMapBoard">
+              <img id="strategyRadar" alt="Radar tático do mapa selecionado">
+              <div class="strategy-site-markers" id="strategySiteMarkers"></div>
+              <svg class="strategy-path-layer" id="strategyPathLayer" viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-hidden="true"></svg>
+              <div class="strategy-token-layer" id="strategyTokenLayer"></div>
+            </div>
+          </div>
+          <div class="strategy-map-instruction-bar"><span class="strategy-click-dot"></span><span id="selectedPlayerLabel">Nenhum jogador selecionado</span><span class="strategy-divider-dot">·</span><span>clique no radar para adicionar um ponto de rota</span></div>
+          <section class="strategy-timeline">
+            <div class="strategy-timeline-head">
+              <div><span class="eyebrow">04 / ROUND TIMELINE</span><h2>ANIMAÇÃO DA EXECUÇÃO</h2></div>
+              <div class="strategy-playback-controls">
+                <button class="strategy-icon-btn" type="button" id="rewindButton" title="Voltar ao início">↤</button>
+                <button class="strategy-play-btn" type="button" id="playButton" title="Reproduzir">▶</button>
+                <button class="strategy-icon-btn" type="button" id="endButton" title="Ir ao final">↦</button>
+              </div>
+            </div>
+            <div class="strategy-time-row"><input id="timelineRange" type="range" min="0" max="30" value="0" step="0.25"><strong id="timelineClock">00:00.0</strong></div>
+            <div class="strategy-duration-row"><label class="strategy-field">DURAÇÃO DO ROUND (SEGUNDOS)<input id="durationInput" type="number" min="5" max="180" value="30"></label><span>As posições intermediárias são interpoladas durante a reprodução.</span></div>
+          </section>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <div class="strategy-modal-backdrop" id="createStrategyModal" hidden>
+    <form class="strategy-create-modal" id="createStrategyForm">
+      <div class="strategy-modal-head"><div><span class="eyebrow">NOVA TÁTICA</span><h2>CRIAR ESTRATÉGIA</h2></div><button type="button" class="strategy-icon-btn" data-close-create aria-label="Fechar">×</button></div>
+      <label class="strategy-field">NOME DA ESTRATÉGIA<input id="newStrategyTitle" maxlength="100" required placeholder="Ex.: Default control Mirage"></label>
+      <div class="strategy-create-grid">
+        <label class="strategy-field">MAPA<select id="newStrategyMap" required><option value="Ancient">Ancient</option><option value="Anubis">Anubis</option><option value="Cache">Cache</option><option value="Dust II">Dust II</option><option value="Inferno">Inferno</option><option value="Mirage" selected>Mirage</option><option value="Nuke">Nuke</option></select></label>
+        <label class="strategy-field">LADO<select id="newStrategySide"><option value="both">T e CT</option><option value="T">Terroristas</option><option value="CT">Contra-terroristas</option></select></label>
+      </div>
+      <label class="strategy-field">DESCRIÇÃO (OPCIONAL)<textarea id="newStrategyDescription" maxlength="240" rows="3" placeholder="Qual é a ideia principal da estratégia?"></textarea></label>
+      <div class="strategy-map-preview"><img id="newStrategyPreview" alt="Prévia do radar escolhido"><span id="newStrategyPreviewName">MIRAGE</span></div>
+      <div class="strategy-modal-actions"><button type="button" class="strategy-btn strategy-btn-quiet" data-close-create>Cancelar</button><button type="submit" class="strategy-btn strategy-btn-primary">ABRIR EDITOR ↗</button></div>
+    </form>
+  </div>
+
+  <div class="strategy-modal-backdrop" id="strategyLoginModal" hidden>
+    <form class="strategy-create-modal strategy-login-modal" id="strategyLoginForm">
+      <div class="strategy-modal-head"><div><span class="eyebrow">ACS ACCOUNT</span><h2>ENTRAR NO STRATEGY LAB</h2></div></div>
+      <p class="strategy-login-copy">Use o mesmo e-mail e a mesma senha da sua conta no ACS. A biblioteca é vinculada ao mesmo usuário, sem criar outra conta.</p>
+      <label class="strategy-field">E-MAIL<input type="email" id="strategyLoginEmail" autocomplete="username" required></label>
+      <label class="strategy-field">SENHA<input type="password" id="strategyLoginPassword" autocomplete="current-password" required></label>
+      <p class="strategy-error" id="strategyLoginError" role="alert"></p>
+      <button type="submit" class="strategy-btn strategy-btn-primary strategy-full" id="strategyLoginSubmit">ENTRAR COM MINHA CONTA ACS</button>
+      <a class="strategy-back-link" href="index.html">Voltar ao ACS</a>
+    </form>
+  </div>
+
+  <div class="strategy-toast" id="strategyToast" role="status" aria-live="polite"></div>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="supabase-config.js"></script>
+  <script src="strategies.js?v=acs-strategy-lab-1"></script>
+</body>
+</html>

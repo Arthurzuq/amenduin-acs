@@ -31,6 +31,7 @@ jobs:
           node --check acs7-economy.js
           node --check acs8-cosmetics.js
           node --check supabase-config.js
+          node --check strategies.js
       - name: Check required frontend integrations
         run: |
           python3 - <<'PY'
@@ -66,6 +67,9 @@ jobs:
           assert "bracket-v2-page" in Path("styles.css").read_text()
           assert "tournament-admin.js" in html
           assert "tournament-public-table.js" in html
+          assert "strategies.html" in html
+          assert "window.ACS_OPEN_MATCH_DETAIL(match)" in acs
+          assert "ACS_MATCH_DETAIL_SELECT" in app
           assert Path("supabase/migrations/20261130151000_acs_tournament_bracket_v2.sql").exists()
           assert "DROP TABLE IF EXISTS public.tournament_board_documents" in Path("supabase/migrations/20261130151000_acs_tournament_bracket_v2.sql").read_text()
           assert 'qualification_draft' in acs

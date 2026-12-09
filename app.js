@@ -487,6 +487,8 @@ async function loadPlayerMapStats(){
   renderPlayerMapStats();
 }
 $("#playerMapFilter")?.addEventListener("change",renderPlayerMapStats);
+const ACS_MATCH_DETAIL_SELECT = "id,played_at,map_name,team_a_name,team_b_name,team_a_score,team_b_score,status,best_of,notes,mvp_player_id,mvp_name_snapshot,mvp_score,player_match_stats(player_id,player_name_snapshot,is_guest,kills,deaths,assists,adr,headshot_pct,mvps,team_side,players(nickname)),player_map_stats(player_id,map_number,map_name,kills,deaths,assists,adr,headshot_pct,mvps,player_name_snapshot,is_guest,team_side,players(nickname)),match_maps(map_number,map_name,team_a_score,team_b_score,team_a_start_side,a_first_half,b_first_half,a_second_half,b_second_half,a_ot_tr,a_ot_ct,b_ot_tr,b_ot_ct),match_veto_actions(sequence_no,action_type,map_name,team_name_snapshot,starting_side)";
+window.ACS_MATCH_DETAIL_SELECT = ACS_MATCH_DETAIL_SELECT;
 let loadedMatchRecords=[];
 function openMatchDetail(match){
   if(!match)return;
@@ -529,12 +531,14 @@ function openMatchDetail(match){
   $("#matchDetailContent").innerHTML=`<p class="form-note">${safe(date)} · MD${match.best_of||1}</p>${match.mvp_name_snapshot?`<section class="match-mvp-banner"><span>🏅 MVP DA SÉRIE</span><b>${safe(match.mvp_name_snapshot)}</b><small>Índice de desempenho: ${Number(match.mvp_score||0).toFixed(1)} pts</small></section>`:""}<section class="detail-section"><h3>Mapas e rounds</h3>${mapHtml}</section><section class="detail-section"><h3>Resumo da série</h3>${playerHtml}</section><section class="detail-section"><h3>Estatísticas por mapa</h3>${mapStatHtml||'<p class="muted">Sem estatísticas por mapa disponíveis.</p>'}</section><section class="detail-section"><h3>Veto, picks e decider</h3>${vetoHtml}</section>${match.notes?`<section class="detail-section"><h3>Observações</h3><p class="detail-bio">${safe(match.notes)}</p></section>`:""}`;
   overlay.classList.add("open");
 }
+window.ACS_OPEN_MATCH_DETAIL = openMatchDetail;
+
 async function loadMatches(){
   const host=$("#matchesList");if(!host)return;
   renderPublicStats();
   if(!supabaseClient){host.innerHTML='<div class="market-empty">Conecte o Supabase para consultar o histórico oficial.</div>';return;}
   host.innerHTML='<div class="market-empty">Carregando partidas...</div>';
-  const {data,error}=await supabaseClient.from("matches").select("id,played_at,map_name,team_a_name,team_b_name,team_a_score,team_b_score,status,best_of,notes,mvp_player_id,mvp_name_snapshot,mvp_score,player_match_stats(player_id,player_name_snapshot,is_guest,kills,deaths,assists,adr,headshot_pct,mvps,team_side,players(nickname)),player_map_stats(player_id,map_number,map_name,kills,deaths,assists,adr,headshot_pct,mvps,player_name_snapshot,is_guest,team_side,players(nickname)),match_maps(map_number,map_name,team_a_score,team_b_score,team_a_start_side,a_first_half,b_first_half,a_second_half,b_second_half,a_ot_tr,a_ot_ct,b_ot_tr,b_ot_ct),match_veto_actions(sequence_no,action_type,map_name,team_name_snapshot,starting_side)").eq("status","completed").order("played_at",{ascending:false}).limit(100);
+  const {data,error}=await supabaseClient.from("matches").select(ACS_MATCH_DETAIL_SELECT).eq("status","completed").order("played_at",{ascending:false}).limit(100);
   if(error){host.innerHTML=`<div class="market-empty">Não foi possível carregar partidas: ${safe(error.message)}</div>`;return;}
   await loadPlayerSideStats();
   await loadPlayerMapStats();

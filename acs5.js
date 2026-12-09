@@ -239,26 +239,53 @@
   async function loadHomeRecentMatches() {
     const host = $("#homeRecentMatches");
     if (!host || !supabaseClient) return;
+    const select = window.ACS_MATCH_DETAIL_SELECT ||
+      "id,played_at,team_a_name,team_b_name,team_a_score,team_b_score,status,best_of,mvp_name_snapshot,mvp_score,player_match_stats(player_id,player_name_snapshot,is_guest,kills,deaths,assists,adr,headshot_pct,mvps,team_side,players(nickname)),player_map_stats(player_id,map_number,map_name,kills,deaths,assists,adr,headshot_pct,mvps,player_name_snapshot,is_guest,team_side,players(nickname)),match_maps(map_number,map_name,team_a_score,team_b_score,team_a_start_side,a_first_half,b_first_half,a_second_half,b_second_half,a_ot_tr,a_ot_ct,b_ot_tr,b_ot_ct),match_veto_actions(sequence_no,action_type,map_name,team_name_snapshot,starting_side)";
     const { data, error } = await supabaseClient.from("matches")
-      .select("id,played_at,team_a_name,team_b_name,team_a_score,team_b_score,best_of,status")
-      .eq("status", "completed").order("played_at", { ascending: false }).limit(3);
-    if (error) { host.innerHTML = `<div class="market-empty">Não foi possível carregar as partidas: ${safe5(error.message)}</div>`; return; }
-    host.innerHTML = data?.length ? data.map(m => `<button class="match-card match-card-compact home-match-link" type="button" data-home-match="${safe5(m.id)}"><div class="match-card-top"><small>${m.played_at ? new Date(m.played_at).toLocaleDateString("pt-BR") : "Data não informada"} · MD${m.best_of || 1}</small></div><div class="match-score"><b>${safe5(m.team_a_name)}</b><strong>${m.team_a_score} : ${m.team_b_score}</strong><b>${safe5(m.team_b_name)}</b></div></button>`).join("") : '<div class="market-empty">Ainda não há partidas registradas.</div>';
-    $('[data-home-match]').forEach(btn => btn.addEventListener("click", () => {
-      go("matches");
-      let attempts=0;
-      const revealMatch=()=>{
-        const card=document.querySelector(`#matchesList [data-match-id="${btn.dataset.homeMatch}"]`);
-        if(card){
-          card.scrollIntoView({behavior:"smooth",block:"center"});
-          card.classList.add("match-highlight");
-          card.click();
-          return;
+      .select(select)
+      .eq("status", "completed")
+      .order("played_at", { ascending: false })
+      .limit(3);
+    if (error) {
+      host.innerHTML = `<div class="market-empty">Não foi possível carregar as partidas: ${safe5(error.message)}</div>`;
+      return;
+    }
+    const matches = data || [];
+    if (!matches.length) {
+      host.innerHTML = '<div class="market-empty">Ainda não há partidas registradas.</div>';
+      return;
+    }
+    host.innerHTML = matches.map(m => {
+      const date = m.played_at ? new Date(m.played_at).toLocaleDateString("pt-BR") : "Data não informada";
+      const aWon = Number(m.team_a_score) > Number(m.team_b_score);
+      const bWon = Number(m.team_b_score) > Number(m.team_a_score);
+      return `<article class="match-card match-card-compact home-match-link" role="button" tabindex="0" data-home-match="${safe5(m.id)}" aria-label="Abrir relatório de ${safe5(m.team_a_name)} contra ${safe5(m.team_b_name)}">
+        <div class="match-card-top"><small>${safe5(date)} · MD${m.best_of || 1}</small><span class="home-match-open-hint">RELATÓRIO COMPLETO ↗</span></div>
+        <div class="match-score">
+          <b class="${aWon ? "match-winner" : ""}">${safe5(m.team_a_name)}</b>
+          <strong>${m.team_a_score} : ${m.team_b_score}</strong>
+          <b class="${bWon ? "match-winner" : ""}">${safe5(m.team_b_name)}</b>
+        </div>
+        ${m.mvp_name_snapshot ? `<div class="match-card-mvp">🏅 MVP: <b>${safe5(m.mvp_name_snapshot)}</b></div>` : ""}
+      </article>`;
+    }).join("");
+    host.querySelectorAll("[data-home-match]").forEach(card => {
+      const match = matches.find(row => row.id === card.dataset.homeMatch);
+      const open = () => {
+        if (typeof window.ACS_OPEN_MATCH_DETAIL === "function") {
+          window.ACS_OPEN_MATCH_DETAIL(match);
+        } else {
+          toast("O relatório da partida ainda está carregando. Atualize a página e tente novamente.");
         }
-        if(++attempts<16)setTimeout(revealMatch,150);
       };
-      setTimeout(revealMatch,120);
-    }));
+      card.addEventListener("click", open);
+      card.addEventListener("keydown", event => {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          open();
+        }
+      });
+    });
   }
 
   // Tournament registration, review, configurable stages and bracket slots.

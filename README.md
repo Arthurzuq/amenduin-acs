@@ -140,3 +140,17 @@ Instalação em um projeto novo: execute as migrations em ordem (3.0, 3.1, 3.2, 
 ### Banco
 - A migration desta versão está em acs-7.0-economy-migration.sql. Ela já foi aplicada ao projeto Supabase conectado durante o desenvolvimento desta versão. Não a execute novamente nesse mesmo projeto apenas para atualizar o site.
 - O repasse semanal usa o fuso America/Sao_Paulo e é atualizado de forma idempotente quando o capitão abre Economia.
+
+
+## ACS Strategy Lab — biblioteca e editor tático
+
+A página `strategies.html` abre em uma nova guia pelo menu **Criador de mapas**. Ela usa a mesma configuração Supabase e a mesma sessão de autenticação do ACS; o jogador entra com o mesmo e-mail e senha, sem criar uma segunda conta.
+
+- **Biblioteca:** cada jogador consulta, edita e exclui somente as próprias estratégias.
+- **Editor:** seleção de mapa/lado, escalação de até dez jogadores, pontos de rota por jogador e linha do tempo animada.
+- **Referências de mapa:** BASE TR, BASE CT, BOMB A e BOMB B começam em posições aproximadas e podem ser arrastadas para ajustar o radar.
+- **Persistência:** as estratégias são salvas em `public.acs_strategies`; o script `database/acs-strategy-library.sql` cria a tabela e as políticas RLS de propriedade.
+- **Mapas:** a versão inicial oferece Ancient, Anubis, Cache, Dust II, Inferno, Mirage e Nuke. Os radars são carregados da biblioteca pública [CS2 Map Icons](https://github.com/MurkyYT/cs2-map-icons), com crédito à Valve pelos recursos do jogo.
+
+No projeto Supabase ACS conectado, a tabela e as políticas foram criadas e verificadas. Em uma instalação separada, execute o script SQL antes de publicar a página.
+
