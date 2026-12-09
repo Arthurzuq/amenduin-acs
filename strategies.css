@@ -114,3 +114,54 @@
 @media(max-width:1000px){.strategy-workspace{grid-template-columns:220px minmax(0,1fr)}.strategy-shell{padding:0 18px 24px}.strategy-map-viewport{min-height:320px}}
 @media(max-width:760px){.strategy-topbar{height:auto;min-height:66px;flex-wrap:wrap;padding:10px 0}.strategy-topbar-title{display:none}.strategy-page-head{align-items:flex-start;flex-direction:column}.strategy-page-head .strategy-btn{width:100%}.strategy-editor-meta{grid-template-columns:1fr 1fr}.strategy-description-field{grid-column:1/-1}.strategy-workspace{grid-template-columns:1fr}.strategy-tools-panel{order:2}.strategy-board-column{order:1}.strategy-map-viewport{min-height:0}.strategy-map-board{width:min(100%,680px)}}
 @media(max-width:520px){.strategy-shell{padding:0 10px 20px}.strategy-account{font-size:8px;gap:5px}.strategy-account #accountLabel{max-width:90px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.strategy-library-tools{flex-wrap:wrap}.strategy-search-field{max-width:none;flex:1 1 100%}.strategy-library-tools>.strategy-field:not(.strategy-search-field){flex:1;width:auto}.strategy-library-count{margin-left:0}.strategy-editor-top{flex-wrap:wrap}.strategy-editor-title{order:3;flex:1 1 100%}.strategy-editor-top>.strategy-btn{flex:1}.strategy-editor-meta{grid-template-columns:1fr}.strategy-description-field{grid-column:auto}.strategy-map-instruction-bar{font-size:7px;gap:5px}.strategy-token-layer .strategy-player-token{width:26px;height:26px}.strategy-player-token span{top:26px;max-width:70px}.strategy-duration-row{align-items:flex-start;flex-direction:column}.strategy-duration-row .strategy-field{width:100%}.strategy-duration-row>span{padding:0}}
+
+
+
+/* Strategy Lab v2 — grenade flight, impacts, utility lineups and sharing */
+.strategy-editor-meta{grid-template-columns:1.25fr .8fr .8fr 1.15fr 1.15fr}
+.strategy-share-field{min-width:160px}
+.strategy-board-actions{display:flex;align-items:center;gap:6px}
+.strategy-btn-tiny{padding:7px 8px;font-size:7px}
+.strategy-map-board{isolation:isolate}
+.strategy-grenade-layer{position:absolute;inset:0;z-index:3;pointer-events:none;overflow:visible}
+.strategy-grenade-projectile,.strategy-grenade-impact{position:absolute;transform:translate(-50%,-50%);background-image:url("assets/strategy/grenade-sprites.png");background-repeat:no-repeat;background-size:400% 200%;background-color:transparent;pointer-events:none}
+.strategy-grenade-projectile{width:38px;height:38px;filter:drop-shadow(0 3px 6px #000b);animation:grenade-flight-pulse .18s ease-in-out infinite alternate}
+.strategy-grenade-impact{display:grid;place-items:center;filter:drop-shadow(0 0 9px #d9e8f188);animation:grenade-impact-in .22s ease-out both}
+.strategy-grenade-impact[data-grenade-type="smoke"]{width:112px;height:112px;filter:drop-shadow(0 0 12px #c7d6df66);animation:smoke-impact 2.4s ease-in-out infinite alternate}
+.strategy-grenade-impact[data-grenade-type="molotov"]{width:112px;height:84px;filter:drop-shadow(0 0 10px #ff9b3a88);animation:molotov-impact .55s ease-in-out infinite alternate}
+.strategy-grenade-impact[data-grenade-type="he"]{width:76px;height:76px;filter:drop-shadow(0 0 18px #ff9b4dcc);animation:grenade-impact-in .16s ease-out both}
+.strategy-grenade-impact[data-grenade-type="flash"]{width:78px;height:78px;filter:drop-shadow(0 0 22px #d8f8ff);animation:flash-impact .18s ease-out both}
+@keyframes grenade-flight-pulse{from{filter:drop-shadow(0 2px 4px #0008)}to{filter:drop-shadow(0 0 9px #d9edff)}}
+@keyframes grenade-impact-in{from{opacity:0;scale:.45}to{opacity:1;scale:1}}
+@keyframes smoke-impact{from{opacity:.72;scale:.94}to{opacity:.96;scale:1.08}}
+@keyframes molotov-impact{from{opacity:.86;scale:.97}to{opacity:1;scale:1.04}}
+@keyframes flash-impact{from{opacity:.2;scale:.35}to{opacity:1;scale:1.25}}
+.strategy-grenade-heading{margin-top:17px}
+.strategy-grenade-list{display:grid;gap:6px;margin:8px 0 11px;max-height:220px;overflow:auto}
+.strategy-grenade-item{display:grid;grid-template-columns:27px 1fr auto;align-items:center;gap:8px;padding:7px;border:1px solid #2a3c50;border-radius:5px;background:#0c1520;color:#cad9e8;text-align:left;cursor:pointer}
+.strategy-grenade-item.is-selected{border-color:#8bc5ff;background:#172a3f}
+.strategy-grenade-swatch{width:26px;height:26px;border-radius:4px;background-image:url("assets/strategy/grenade-sprites.png");background-size:400% 200%;background-repeat:no-repeat;background-color:#111c29}
+.strategy-grenade-item b{display:block;font-size:9px}.strategy-grenade-item small{display:block;color:#8397ad;font-size:7px;margin-top:3px}
+.strategy-grenade-item button{border:0;background:transparent;color:#a2b4c7;cursor:pointer;font-size:15px}
+.strategy-utility-filters{display:grid;grid-template-columns:1fr 1fr auto;gap:10px;align-items:end;margin:12px 0}
+.strategy-large-modal{width:min(700px,100%)}
+.strategy-utility-list,.strategy-history-list{display:grid;gap:8px;max-height:42vh;overflow:auto;padding:2px}
+.strategy-utility-card,.strategy-history-card{display:grid;grid-template-columns:42px 1fr auto;gap:12px;align-items:center;padding:10px;border:1px solid #2b3d51;border-radius:5px;background:#0d1621}
+.strategy-utility-type{width:40px;height:40px;background-image:url("assets/strategy/grenade-sprites.png");background-size:400% 200%;background-repeat:no-repeat;background-color:#111c29;border-radius:4px}
+.strategy-utility-card h3,.strategy-history-card h3{font:700 16px 'Barlow Condensed',sans-serif;margin:0 0 3px}
+.strategy-utility-card p,.strategy-history-card p{font-size:8px;color:#879bb0;line-height:1.45;margin:0}
+.strategy-utility-card small,.strategy-history-card small{display:block;color:#8da4bb;font-size:7px;margin-top:5px}
+.strategy-utility-card-actions{display:flex;flex-direction:column;gap:5px}
+.strategy-utility-card-actions .strategy-btn{padding:7px 8px;font-size:7px}
+.strategy-save-utility-form{border-top:1px solid #2b3d51;padding-top:13px;margin-top:15px;display:grid;gap:10px}
+.strategy-save-utility-form .strategy-section-heading{margin:0}
+.strategy-history-card{grid-template-columns:1fr auto}
+.strategy-history-card .strategy-btn{padding:8px 10px}
+.strategy-auth-readonly{opacity:.72}
+.strategy-map-board.is-readonly{cursor:default}
+.strategy-map-board.is-readonly:after{content:"ESTRATÉGIA COMPARTILHADA · SOMENTE LEITURA";position:absolute;left:10px;top:10px;z-index:8;padding:6px 8px;border:1px solid #91b5d1;background:#0b1722df;color:#d6eaff;font-size:7px;font-weight:800;letter-spacing:.12em;pointer-events:none}
+.strategy-library-shared{display:inline-flex;align-items:center;margin-top:7px;padding:4px 6px;background:#1a2b3d;border:1px solid #395673;color:#a9d2f5;border-radius:3px;font-size:7px;font-weight:800;letter-spacing:.08em}
+.strategy-export-progress{color:#9fc9ed;font-size:8px}
+@media(max-width:1100px){.strategy-editor-meta{grid-template-columns:1fr 1fr 1fr}.strategy-description-field{grid-column:span 2}.strategy-share-field{grid-column:span 1}}
+@media(max-width:760px){.strategy-board-actions{flex-wrap:wrap;justify-content:flex-end}.strategy-btn-tiny{padding:7px 6px}.strategy-utility-filters{grid-template-columns:1fr 1fr}.strategy-utility-filters button{grid-column:1/-1}.strategy-utility-card{grid-template-columns:34px 1fr auto;gap:8px}.strategy-utility-type{width:34px;height:34px}.strategy-utility-card-actions{flex-direction:column}}
+@media(max-width:520px){.strategy-editor-meta{grid-template-columns:1fr}.strategy-description-field,.strategy-share-field{grid-column:auto}.strategy-board-actions{gap:4px}.strategy-board-status{font-size:7px}.strategy-grenade-projectile{width:31px;height:31px}.strategy-grenade-impact[data-grenade-type="smoke"]{width:85px;height:85px}.strategy-grenade-impact[data-grenade-type="molotov"]{width:88px;height:68px}}
