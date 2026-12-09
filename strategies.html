@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="styles.css?v=acs-strategy-lab-1">
-  <link rel="stylesheet" href="strategies.css?v=acs-strategy-lab-1">
+  <link rel="stylesheet" href="strategies.css?v=acs-strategy-lab-2">
 </head>
 <body class="strategy-body">
   <div class="strategy-shell">
@@ -54,6 +54,7 @@
         <label class="strategy-field">MAPA<select id="editorMap"><option>Ancient</option><option>Anubis</option><option>Cache</option><option>Dust II</option><option>Inferno</option><option>Mirage</option><option>Nuke</option></select></label>
         <label class="strategy-field">LADO<select id="editorSide"><option value="both">T e CT</option><option value="T">Terroristas</option><option value="CT">Contra-terroristas</option></select></label>
         <label class="strategy-field strategy-description-field">DESCRIÇÃO<input id="editorDescription" maxlength="240" placeholder="Objetivo, composição, chamada..."></label>
+        <label class="strategy-field strategy-share-field">COMPARTILHAR COM EQUIPE<select id="sharedTeamSelect"><option value="">Privado — somente eu</option></select></label>
       </div>
 
       <div class="strategy-workspace">
@@ -75,22 +76,28 @@
           </section>
           <section class="strategy-tool-section">
             <div class="strategy-section-heading"><div><span class="eyebrow">03 / WAYPOINT</span><h2>ROTA DO JOGADOR</h2></div></div>
-            <label class="strategy-field">AÇÃO DO PRÓXIMO PONTO<select id="nextAction"><option value="move">Movimentação</option><option value="run">Corrida</option><option value="hold">Segurar posição</option><option value="smoke">Smoke</option><option value="flash">Flashbang</option><option value="molotov">Molotov / Incendiária</option><option value="he">Granada HE</option><option value="plant">Plant</option></select></label>
+            <label class="strategy-field">AÇÃO AO CLICAR NO MAPA<select id="nextAction"><option value="move">Movimentação do jogador</option><option value="run">Corrida do jogador</option><option value="hold">Segurar posição</option><option value="plant">Plant</option><option value="smoke">Arremessar Smoke</option><option value="flash">Arremessar Flashbang</option><option value="he">Arremessar HE</option><option value="molotov">Arremessar Molotov</option></select></label>
             <p class="strategy-help" id="boardInstruction">Selecione um jogador e clique no mapa para inserir a posição dele no tempo atual.</p>
             <button class="strategy-btn strategy-btn-quiet strategy-full" id="undoWaypointButton" type="button">↶ REMOVER ÚLTIMO PONTO</button>
+            <div class="strategy-section-heading strategy-grenade-heading"><div><span class="eyebrow">04 / UTILITY EVENTS</span><h2>GRANADAS NO ROUND</h2></div><span id="grenadeCount">0</span></div>
+            <div id="strategyGrenadeList" class="strategy-grenade-list"><div class="strategy-muted">Nenhum arremesso adicionado.</div></div>
+            <button class="strategy-btn strategy-btn-secondary strategy-full" id="utilityLibraryButton" type="button">▦ BIBLIOTECA DE LINEUPS</button>
+            <button class="strategy-btn strategy-btn-quiet strategy-full" id="saveGrenadeUtilityButton" type="button" disabled>＋ SALVAR ARREMESSO COMO LINEUP</button>
+            <p class="strategy-help">Selecione uma granada e clique no radar: o jogador arremessa da posição atual até o alvo. A linha do tempo mostra voo, impacto e duração do efeito.</p>
           </section>
         </aside>
 
         <section class="strategy-board-column">
           <div class="strategy-board-toolbar">
             <div><span class="eyebrow">TACTICAL RADAR</span><b id="boardMapName">MIRAGE</b></div>
-            <span class="strategy-board-status" id="boardStatus">EDIÇÃO</span>
+            <div class="strategy-board-actions"><span class="strategy-board-status" id="boardStatus">EDIÇÃO</span><button class="strategy-btn strategy-btn-quiet strategy-btn-tiny" id="historyButton" type="button" title="Histórico de versões">VERSÕES</button><button class="strategy-btn strategy-btn-quiet strategy-btn-tiny" id="exportPngButton" type="button">PNG</button><button class="strategy-btn strategy-btn-secondary strategy-btn-tiny" id="exportVideoButton" type="button">EXPORTAR VÍDEO</button></div>
           </div>
           <div class="strategy-map-viewport">
             <div class="strategy-map-board" id="strategyMapBoard">
               <img id="strategyRadar" alt="Radar tático do mapa selecionado">
               <div class="strategy-site-markers" id="strategySiteMarkers"></div>
               <svg class="strategy-path-layer" id="strategyPathLayer" viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-hidden="true"></svg>
+              <div class="strategy-grenade-layer" id="strategyGrenadeLayer"></div>
               <div class="strategy-token-layer" id="strategyTokenLayer"></div>
             </div>
           </div>
@@ -105,7 +112,7 @@
               </div>
             </div>
             <div class="strategy-time-row"><input id="timelineRange" type="range" min="0" max="30" value="0" step="0.25"><strong id="timelineClock">00:00.0</strong></div>
-            <div class="strategy-duration-row"><label class="strategy-field">DURAÇÃO DO ROUND (SEGUNDOS)<input id="durationInput" type="number" min="5" max="180" value="30"></label><span>As posições intermediárias são interpoladas durante a reprodução.</span></div>
+            <div class="strategy-duration-row"><label class="strategy-field">DURAÇÃO DO ROUND (SEGUNDOS)<input id="durationInput" type="number" min="5" max="180" value="30"></label><span>As posições intermediárias, arcos das granadas e efeitos são reproduzidos em tempo real.</span></div>
           </section>
         </section>
       </div>
@@ -138,9 +145,37 @@
     </form>
   </div>
 
+
+  <div class="strategy-modal-backdrop" id="utilityLibraryModal" hidden>
+    <section class="strategy-create-modal strategy-large-modal" role="dialog" aria-modal="true" aria-labelledby="utilityModalTitle">
+      <div class="strategy-modal-head"><div><span class="eyebrow">UTILITY / LINEUP DATABASE</span><h2 id="utilityModalTitle">BIBLIOTECA DE GRANADAS</h2></div><button type="button" class="strategy-icon-btn" data-close-utility aria-label="Fechar">×</button></div>
+      <p class="strategy-login-copy">Salve lineups de smoke, flash, HE e molotov por mapa. Ao aplicar, o jogador selecionado arremessa da posição atual até o alvo salvo.</p>
+      <div class="strategy-utility-filters">
+        <label class="strategy-field">MAPA<select id="utilityMapFilter"><option value="">Todos os mapas</option><option>Ancient</option><option>Anubis</option><option>Cache</option><option>Dust II</option><option>Inferno</option><option>Mirage</option><option>Nuke</option></select></label>
+        <label class="strategy-field">GRANADA<select id="utilityTypeFilter"><option value="">Todas</option><option value="smoke">Smoke</option><option value="flash">Flashbang</option><option value="he">HE</option><option value="molotov">Molotov</option></select></label>
+        <button class="strategy-btn strategy-btn-quiet" type="button" id="refreshUtilitiesButton">↻ ATUALIZAR</button>
+      </div>
+      <div id="utilityLibraryList" class="strategy-utility-list"><div class="strategy-empty"><b>Carregando lineups...</b></div></div>
+      <form id="saveUtilityForm" class="strategy-save-utility-form">
+        <div class="strategy-section-heading"><div><span class="eyebrow">SALVAR ARREMESSO SELECIONADO</span><h2>NOVO LINEUP</h2></div></div>
+        <label class="strategy-field">NOME<input id="utilityTitle" maxlength="100" required placeholder="Ex.: Smoke janela — Mirage"></label>
+        <label class="strategy-field">ANOTAÇÕES<input id="utilityDescription" maxlength="240" placeholder="Referência, jumpthrow, call..."></label>
+        <button class="strategy-btn strategy-btn-primary strategy-full" type="submit">SALVAR LINEUP NA MINHA BIBLIOTECA</button>
+      </form>
+    </section>
+  </div>
+
+  <div class="strategy-modal-backdrop" id="strategyHistoryModal" hidden>
+    <section class="strategy-create-modal strategy-large-modal" role="dialog" aria-modal="true" aria-labelledby="historyModalTitle">
+      <div class="strategy-modal-head"><div><span class="eyebrow">VERSION CONTROL</span><h2 id="historyModalTitle">HISTÓRICO DE VERSÕES</h2></div><button type="button" class="strategy-icon-btn" data-close-history aria-label="Fechar">×</button></div>
+      <p class="strategy-login-copy">Cada salvamento preserva o estado anterior da estratégia. Restaurar uma versão cria uma nova entrada no histórico, sem apagar as versões posteriores.</p>
+      <div id="strategyHistoryList" class="strategy-history-list"><div class="strategy-empty"><b>Carregando versões...</b></div></div>
+    </section>
+  </div>
+
   <div class="strategy-toast" id="strategyToast" role="status" aria-live="polite"></div>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="supabase-config.js"></script>
-  <script src="strategies.js?v=acs-strategy-lab-1"></script>
+  <script src="strategies.js?v=acs-strategy-lab-2"></script>
 </body>
 </html>

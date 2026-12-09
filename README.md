@@ -154,3 +154,15 @@ A página `strategies.html` abre em uma nova guia pelo menu **Criador de mapas**
 
 No projeto Supabase ACS conectado, a tabela e as políticas foram criadas e verificadas. Em uma instalação separada, execute o script SQL antes de publicar a página.
 
+
+
+## ACS Strategy Lab v2 — granadas animadas e colaboração
+
+- **Arremesso separado da movimentação:** no editor, escolha Smoke, Flashbang, HE ou Molotov e clique no alvo. O jogador arremessa da posição marcada na linha do tempo; o clique não cria um novo waypoint.
+- **Trajetória e impacto:** um PNG do projétil percorre um arco até o destino e depois dá lugar ao PNG do efeito. A duração após o impacto é Smoke 18 s, Flash 1 s, HE 1 s e Molotov 7 s. Decoy não faz parte do editor.
+- **Biblioteca de lineups:** salve um arremesso com nome, mapa, lado, posição de lançamento e alvo; filtre e aplique um lineup em outra estratégia do mesmo mapa.
+- **Compartilhamento de equipe:** o proprietário pode compartilhar a estratégia com uma equipe da qual faz parte. Integrantes visualizam em modo de leitura; apenas o proprietário edita ou remove.
+- **Histórico:** o banco grava snapshots no primeiro salvamento e antes de cada atualização. O proprietário pode restaurar uma versão; a restauração também preserva o estado anterior.
+- **Exportação:** exporte o quadro atual como PNG ou a reprodução inteira como vídeo WebM (quando o navegador oferecer MediaRecorder).
+
+O script de atualização do banco é `database/acs-strategy-lab-v2.sql`. Ele acrescenta compartilhamento, histórico e lineups privados; execute-o após `database/acs-strategy-library.sql` em um projeto novo. No projeto Supabase ACS conectado, as alterações já foram aplicadas e verificadas. Os assets PNG dos projéteis e efeitos ficam em `assets/strategy/grenade-sprites.png`.

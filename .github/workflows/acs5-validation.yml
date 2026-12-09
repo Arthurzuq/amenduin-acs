@@ -39,6 +39,9 @@ jobs:
           html = Path("index.html").read_text()
           app = Path("app.js").read_text()
           acs = Path("acs5.js").read_text()
+          strategy_html = Path("strategies.html").read_text()
+          strategy_js = Path("strategies.js").read_text()
+          strategy_css = Path("strategies.css").read_text()
           acs6 = Path("acs6.js").read_text()
           admin = Path("tournament-admin.js").read_text()
           public_bracket = Path("tournament-public-table.js").read_text()
@@ -68,6 +71,16 @@ jobs:
           assert "tournament-admin.js" in html
           assert "tournament-public-table.js" in html
           assert "strategies.html" in html
+          assert 'id="strategyGrenadeLayer"' in strategy_html
+          assert 'id="utilityLibraryModal"' in strategy_html and 'id="strategyHistoryModal"' in strategy_html
+          assert 'duration:18' in strategy_js and 'duration:1' in strategy_js and 'duration:7' in strategy_js
+          assert 'new MediaRecorder' in strategy_js
+          assert 'acs_utilities' in strategy_js and 'acs_strategy_versions' in strategy_js
+          assert 'shared_team_id' in strategy_js
+          assert 'grenade-sprites.png' in strategy_css
+          assert 'decoy' not in strategy_html.lower()
+          assert Path("database/acs-strategy-lab-v2.sql").exists()
+          assert Path("assets/strategy/grenade-sprites.png").exists()
           assert "window.ACS_OPEN_MATCH_DETAIL(match)" in acs
           assert "ACS_MATCH_DETAIL_SELECT" in app
           assert Path("supabase/migrations/20261130151000_acs_tournament_bracket_v2.sql").exists()
