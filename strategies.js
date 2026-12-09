@@ -1914,13 +1914,7 @@
   async function initStrategyLabV3() {
     $("#prevStepButton").addEventListener("click",()=>{stopPlayback();setStage(getStageIndex(currentTime)-1);});
     $("#nextStepButton").addEventListener("click",()=>{stopPlayback();setStage(getStageIndex(currentTime)+1);});
-    $("#addStepButton").addEventListener("click",()=>{
-      if(stageCount>=MAX_STEPS){notify("O limite é de "+MAX_STEPS+" etapas por estratégia.");return;}
-      stageCount++;durationSeconds=stageCount*stageDurationSeconds;
-      $("#timelineRange").max=String(stageCount-1);
-      markDirty();updateClock();
-      notify("Etapa "+stageCount+" adicionada.");
-    });
+    // The v4 action-stage initializer owns the add-stage control.
     $("#grenadeThrowMode").addEventListener("change",markDirty);
     $("#durationInput").value=String(stageDurationSeconds);
     $("#timelineRange").min="0";$("#timelineRange").max=String(stageCount-1);$("#timelineRange").step="1";
@@ -1985,6 +1979,9 @@
     const events=playerEventsInStage(playerId,stage);
     return events.reduce((max,row)=>Math.max(max,row.sequence),-1)+1;
   }
+  function nextSequenceForPlayerStage(playerId,stage) {
+    return nextSequenceForPlayer(playerId,stage);
+  }
   function lastPlayerPointBefore(player,stage,sequence=Infinity) {
     return player.points
       .filter(point=>pointStage(point)<stage || (pointStage(point)===stage && pointSequence(point)<sequence))
@@ -2047,7 +2044,7 @@
       players.forEach(player=>{
         const events=playerEventsInStage(player.id,stage);
         let elapsed=0;
-        let previousPoint=lastPlayerPointBefore(player,stage,Infinity);
+        let previousPoint=player.points.filter(point=>pointStage(point)<stage).sort((a,b)=>pointStage(a)-pointStage(b)||pointSequence(a)-pointSequence(b)).at(-1)||null;
         events.forEach(row=>{
           const item=row.record;
           stageActionCounts[stage]++;
@@ -2089,7 +2086,7 @@
     });
     const plantAt=findPlantTime();
     if(plantAt!==null) total=Math.max(total,plantAt+PLANTED_BOMB_SECONDS);
-    durationSeconds=Math.max(total,players.some(player=>player.points.length)||grenades.length?.5:0.5);
+    durationSeconds=Math.max(.5,total);
     stageDurationSeconds=ROUND_LENGTH_SECONDS/Math.max(1,stageCount);
     stageScheduleReady=true;
     lastRenderedStage=-1;
@@ -2181,44 +2178,77 @@
     stageCount=Math.max(30,Math.min(MAX_STEPS,Math.round(Number(source.stageCount)||30)));
     selectedStageIndex=0;
     const legacyStageSeconds=clampNumber(source.stageDurationSeconds,.5,6,ROUND_LENGTH_SECONDS/30);
-    players.forEach(player=>{
-      player.points.forEach(point=>{
-        const oldTime=Number(point.t)||0;
-        if(!Number.isInteger(Number(point.stageIndex))) point.stageIndex=Math.floor(oldTime/legacyStageSeconds);
-        point.stageIndex=clampNumber(point.stageIndex,0,MAX_STEPS-1,0)|0;
-        if(!Number.isInteger(Number(point.sequence))) point.sequence=0;
-        if(!point.id) point.id=newId();
-        if(!Number.isFinite(Number(point.travelSeconds))) delete point.travelSeconds;
-        if(!Number.isFinite(Number(point.actionSeconds))) delete point.actionSeconds;
+    const savedPlayers=Array.isArray(source.players)?source.players:[];
+    players.forEach((player,index)=>{
+      const savedPlayer=savedPlayers.find(item=>item.id===player.id)||savedPlayers[index]||{};
+      const savedPoints=(Array.isArray(savedPlayer.points)?savedPlayer.points:[]).filter(point=>!GRENADE_META[point.action]);
+      player.points.forEach((point,pointIndex)=>{
+        const saved=savedPoints.find(item=>item.id&&item.id===point.id)||savedPoints[pointIndex]||{};
+        if(source.version>=4){
+          point.id=saved.id||point.id||newId();
+          point.stageIndex=Number.isInteger(Number(saved.stageIndex))?Number(saved.stageIndex):Math.floor((Number(saved.t)||0)/legacyStageSeconds);
+          point.sequence=Number.isInteger(Number(saved.sequence))?Number(saved.sequence):pointIndex;
+          point.travelSeconds=Number.isFinite(Number(saved.travelSeconds))?Number(saved.travelSeconds):undefined;
+          point.actionSeconds=Number.isFinite(Number(saved.actionSeconds))?Number(saved.actionSeconds):undefined;
+          point.durationSeconds=Number.isFinite(Number(saved.durationSeconds))?Number(saved.durationSeconds):undefined;
+          point.startTime=Number(saved.startTime)||0;
+          point.arrivalTime=Number(saved.arrivalTime)||0;
+        }else{
+          point.id=saved.id||point.id||newId();
+          point.stageIndex=Math.floor((Number(saved.t??point.t)||0)/legacyStageSeconds);
+          point.sequence=0;
+        }
+        const path=Array.isArray(saved.path)?saved.path:undefined;
+        if(path&&path.length>=2)point.path=path.map(p=>({x:Number(p.x),y:Number(p.y)}));
       });
     });
-    grenades.forEach(item=>{
-      const oldTime=Number(item.at)||0;
-      if(!Number.isInteger(Number(item.stageIndex))) item.stageIndex=Math.floor(oldTime/legacyStageSeconds);
-      item.stageIndex=clampNumber(item.stageIndex,0,MAX_STEPS-1,0)|0;
-      if(!Number.isInteger(Number(item.sequence))) item.sequence=0;
-      if(!item.id)item.id=newId();
-      item.prepSeconds=clampNumber(item.prepSeconds,0,2,GRENADE_PREPARATION_SECONDS);
+    const savedGrenades=Array.isArray(source.grenades)?source.grenades:[];
+    grenades.forEach((item,index)=>{
+      const saved=savedGrenades.find(row=>row.id&&row.id===item.id)||savedGrenades[index]||{};
+      if(source.version>=4){
+        item.id=saved.id||item.id||newId();
+        item.stageIndex=Number.isInteger(Number(saved.stageIndex))?Number(saved.stageIndex):Math.floor((Number(saved.at)||0)/legacyStageSeconds);
+        item.sequence=Number.isInteger(Number(saved.sequence))?Number(saved.sequence):0;
+        item.actionStartTime=Number(saved.actionStartTime)||0;
+        item.prepSeconds=clampNumber(saved.prepSeconds,0,2,GRENADE_PREPARATION_SECONDS);
+        item.durationSeconds=Number(saved.durationSeconds)||0;
+        item.throwMode=saved.throwMode||"auto";
+        item.highArc=!!saved.highArc;
+        item.rangeLimited=!!saved.rangeLimited;
+        item.arcHeight=Number(saved.arcHeight)||8;
+        item.throwSpeed=Number(saved.throwSpeed)||0;
+        item.angleDegrees=Number(saved.angleDegrees)||0;
+      }else{
+        item.stageIndex=Math.floor((Number(saved.at??item.at)||0)/legacyStageSeconds);
+        item.sequence=0;
+        item.prepSeconds=GRENADE_PREPARATION_SECONDS;
+      }
     });
-    // Preserve each player's old event order while migrating v2/v3 timelines to stage queues.
-    players.forEach(player=>{
-      const events=[
-        ...player.points.map(record=>({kind:"point",record,time:Number(record.t)||0})),
-        ...grenades.filter(item=>item.playerId===player.id).map(record=>({kind:"grenade",record,time:Number(record.at)||0}))
-      ];
-      const byStage=new Map();
-      events.forEach(event=>{
-        const stage=event.record.stageIndex;
-        if(!byStage.has(stage))byStage.set(stage,[]);
-        byStage.get(stage).push(event);
-      });
-      byStage.forEach(group=>{
-        group.sort((a,b)=>a.time-b.time);
-        group.forEach((event,index)=>{
-          if(source.version>=4 && Number.isInteger(Number(event.record.sequence))) return;
-          event.record.sequence=index;
+    if(source.version<4){
+      players.forEach(player=>{
+        const events=[
+          ...player.points.map(record=>({record,time:Number(record.t)||0})),
+          ...grenades.filter(item=>item.playerId===player.id).map(record=>({record,time:Number(record.at)||0}))
+        ];
+        const byStage=new Map();
+        events.forEach(event=>{
+          const stage=clampNumber(event.record.stageIndex,0,MAX_STEPS-1,0)|0;
+          if(!byStage.has(stage))byStage.set(stage,[]);
+          byStage.get(stage).push(event);
+        });
+        byStage.forEach(group=>{
+          group.sort((a,b)=>a.time-b.time);
+          group.forEach((event,sequence)=>{event.record.sequence=sequence;});
         });
       });
+    }
+    players.forEach(player=>player.points.forEach(point=>{
+      point.stageIndex=clampNumber(point.stageIndex,0,MAX_STEPS-1,0)|0;
+      point.sequence=clampNumber(point.sequence,0,9999,0)|0;
+    }));
+    grenades.forEach(item=>{
+      item.stageIndex=clampNumber(item.stageIndex,0,MAX_STEPS-1,0)|0;
+      item.sequence=clampNumber(item.sequence,0,9999,0)|0;
     });
     const highest=Math.max(0,...players.flatMap(player=>player.points.map(point=>point.stageIndex)),...grenades.map(item=>item.stageIndex));
     stageCount=Math.max(stageCount,Math.min(MAX_STEPS,highest+1));
@@ -2450,23 +2480,23 @@
     $("#utilityLibraryModal").hidden=true;
   };
 
-  function setStage(index) {
+  setStage = function(index) {
     const stage=Math.max(0,Math.min(stageCount-1,Math.round(Number(index)||0)));
     selectedStageIndex=stage;
     currentTime=getStageStart(stage);
     renderStageGrid();renderStageActionList();
     renderTokens();renderPaths();renderGrenades();updateClock();
     $("#timelineRange").value=String(stage);
-  }
-  function getStageIndex(time=currentTime) {
+  };
+  getStageIndex = function(time=currentTime) {
     return findStageForTimelineTime(time);
-  }
-  function setTime(value) {
+  };
+  setTime = function(value) {
     currentTime=Math.max(0,Math.min(durationSeconds,Number(value)||0));
     if(playing) selectedStageIndex=findStageForTimelineTime(currentTime);
     renderTokens();renderPaths();renderGrenades();updateClock();
-  }
-  function updateClock() {
+  };
+  updateClock = function() {
     if(playing) selectedStageIndex=findStageForTimelineTime(currentTime);
     const index=Math.max(0,Math.min(stageCount-1,selectedStageIndex));
     const stageSeconds=stageDurations[index]||0;
@@ -2488,10 +2518,10 @@
     }
     if(lastRenderedStage!==index)renderStageGrid();
   }
-  function updateDuration() {
+  updateDuration = function() {
     // Stage length is event-driven; this hidden legacy input is intentionally ignored.
     recalculateStageSchedule();renderBoard();
-  }
+  };
   function addNewStage() {
     if(stageCount>=MAX_STEPS){notify("O limite é de "+MAX_STEPS+" etapas por estratégia.");return;}
     stageCount++;
@@ -2506,7 +2536,7 @@
   function stageEventSummary(stage) {
     return stageEventList(stage).map(row=>row.record);
   }
-  function renderBoard() {
+  renderBoard = function() {
     const map=activeMap();
     const lower=map.name==="Nuke"&&$("#nukeLowerLayer").checked&&map.lowerRadar;
     $("#strategyRadar").src=lower?map.lowerRadar:map.radar;
@@ -2516,7 +2546,7 @@
     renderSiteMarkers();renderPaths();renderTokens();renderPlayerList();
     renderGrenadeList();renderStageGrid();renderStageActionList();updateClock();applyReadOnlyUI();
   }
-  function renderPlayerList() {
+  renderPlayerList = function() {
     renderPlayerListV1();
     const action=$("#nextAction").value;
     const text=GRENADE_META[action]
@@ -2558,8 +2588,6 @@
     renderBoard();
   };
   function initStrategyLabV4() {
-    $("#prevStepButton").addEventListener("click",()=>{stopPlayback();setStage(selectedStageIndex-1);});
-    $("#nextStepButton").addEventListener("click",()=>{stopPlayback();setStage(selectedStageIndex+1);});
     $("#addStepButton").addEventListener("click",addNewStage);
     $("#stageGrid").addEventListener("click",event=>{
       const button=event.target.closest("[data-stage-index]");
