@@ -622,3 +622,10 @@
  .bracket-v2-slots{grid-template-columns:1fr}
  .bracket-vs{min-height:12px}
 }
+
+
+/* ACS Strategy Lab — direct reports and tactical editor */
+.home-match-link { cursor:pointer; transition:border-color .18s ease, transform .18s ease; }
+.home-match-link:hover { border-color:#5d86ad; transform:translateY(-2px); }
+.home-match-link:focus-visible { outline:2px solid var(--accent); outline-offset:3px; }
+.home-match-open-hint { color:#8dbce8; font-size:8px; font-weight:800; letter-spacing:.1em; white-space:nowrap; }
