@@ -101,6 +101,10 @@ jobs:
           assert 'point.action="spawn"' in strategy_js
           assert "currentStageIndex" not in strategy_js
           assert 'canEditActiveStrategy()?"":"disabled "' in strategy_js
+          assert "rebuildPlayerQueuePaths" in strategy_js
+          assert "re-estimating saved grenade" not in strategy_js
+          assert "item.from={x:Number(previousPoint.x),y:Number(previousPoint.y)}" in strategy_js
+          assert "point.action=\"spawn\"" in strategy_js
           assert 'setStage(selectedStageIndex-1)' in strategy_js and 'setStage(selectedStageIndex+1)' in strategy_js
           for radar in ["ancient","anubis","cache","dust2","inferno","mirage","nuke","nuke_lower"]:
               assert Path(f"assets/strategy/radars/de_{radar}_radar_psd.png").exists()
