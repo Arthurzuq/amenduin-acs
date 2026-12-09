@@ -2035,6 +2035,19 @@
         point.stageIndex=clampNumber(point.stageIndex,0,MAX_STEPS-1,0)|0;
         point.sequence=clampNumber(point.sequence,0,9999,0)|0;
       });
+      player.points.sort((a,b)=>pointStage(a)-pointStage(b)||pointSequence(a)-pointSequence(b));
+      player.points.forEach((point,index)=>{
+        if(index===0){
+          point.action="spawn";
+          delete point.path;
+          point.travelSeconds=0;
+          point.actionSeconds=0;
+        }else if(point.action==="spawn"){
+          point.action="move";
+          delete point.travelSeconds;
+          delete point.actionSeconds;
+        }
+      });
     });
     grenades.forEach(item=>{
       item.stageIndex=clampNumber(item.stageIndex,0,MAX_STEPS-1,0)|0;
@@ -2386,7 +2399,7 @@
       selectedGrenadeId=null;
       markDirty();renderBoard();
       const eventDuration=point.durationSeconds;
-      notify(player.name+": "+ACTION_TIME_MODEL[action].label+" estimada em "+eventDuration.toFixed(2)+" s · etapa "+(stage+1)+".");
+      notify(player.name+": "+ACTION_TIME_MODEL[point.action].label+" estimada em "+eventDuration.toFixed(2)+" s · etapa "+(stage+1)+".");
     }catch(error){
       console.error("ACS estimated movement:",error);
       notify("Não foi possível calcular a ação: "+error.message);
@@ -2551,8 +2564,10 @@
   renderPlayerList = function() {
     renderPlayerListV1();
     const action=$("#nextAction").value;
+    const player=players.find(item=>item.id===selectedPlayerId);
+    const needsSpawn=player&&!player.points.length;
     const text=GRENADE_META[action]
-      ?"Selecione uma etapa e clique no destino da "+GRENADE_META[action].label+". O arremesso será colocado depois das ações anteriores deste jogador."
+      ?(needsSpawn?"Primeiro escolha Movimentação e clique na posição inicial deste jogador. Depois escolha a granada e clique no destino.":"Selecione uma etapa e clique no destino da "+GRENADE_META[action].label+". O arremesso será colocado depois das ações anteriores deste jogador.")
       :"Selecione uma etapa e clique no radar. O ACS calcula a rota e estima o tempo automaticamente.";
     $("#boardInstruction").textContent=text;
   }
